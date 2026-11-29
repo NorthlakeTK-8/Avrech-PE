@@ -478,9 +478,12 @@ function getTodayWeekdayMF() {
 }
 
 function getStudentWeekRecord(p, sid) {
+  if (!state.weeklyData) state.weeklyData = {};
   if (!state.weeklyData[p]) state.weeklyData[p] = {};
   if (!state.weeklyData[p][sid]) state.weeklyData[p][sid] = { absent: false, days: {}, deductions: [], minga: [] };
   if (!state.weeklyData[p][sid].days) state.weeklyData[p][sid].days = {};
+  if (!Array.isArray(state.weeklyData[p][sid].deductions)) state.weeklyData[p][sid].deductions = [];
+  if (!Array.isArray(state.weeklyData[p][sid].minga)) state.weeklyData[p][sid].minga = [];
   return state.weeklyData[p][sid];
 }
 
