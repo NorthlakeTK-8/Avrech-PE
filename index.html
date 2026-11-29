@@ -352,7 +352,7 @@ function runDailyAutoBackup() {
   const entry = { date: today, time: new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}), data: JSON.stringify(state) };
   if (idx >= 0) snaps.splice(idx, 1, entry); else snaps.unshift(entry);
   snaps = snaps.slice(0, 7); localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snaps));
-  document.getElementById("backupStatus").textContent = "✓ Backed up " + entry.time; renderSnapshots();
+  if (!dbRef) document.getElementById("backupStatus").textContent = "✓ Backed up " + entry.time; renderSnapshots();
 }
 function renderSnapshots() { const snaps = JSON.parse(localStorage.getItem(SNAPSHOT_KEY)) || []; const sel = document.getElementById("snapshotSelect"); if (sel) sel.innerHTML = snaps.map(function(s, i) { return '<option value="' + i + '">' + s.date + ' at ' + s.time + '</option>'; }).join(""); }
 function restoreSnapshot() { const snaps = JSON.parse(localStorage.getItem(SNAPSHOT_KEY)) || []; const chosen = snaps.at(Number(document.getElementById("snapshotSelect").value)); if (chosen && confirm("Restore from " + chosen.date + "?")) { state = JSON.parse(chosen.data); saveState(); applyLogo(); refreshAll(); } }
