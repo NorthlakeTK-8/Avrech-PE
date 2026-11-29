@@ -687,7 +687,6 @@ function toggleStopwatch() { if (swRunning) { clearInterval(swInterval); swRunni
 function resetStopwatch() { clearInterval(swInterval); swRunning = false; swElapsed = 0; lapCounts = {}; lastLapTimes = {}; document.getElementById("stopwatchDisplay").textContent = "00:00.0"; document.getElementById("swStartBtn").textContent = "▶ Start"; renderRunnerGrid(); }
 function formatSW(ms) { const s = ms/1000; return String(Math.floor(s/60)).padStart(2,"0") + ":" + (s%60).toFixed(1).padStart(4,"0"); }
 function recordRunnerLap(sid) { lapCounts[sid] = (lapCounts[sid]||0) + 1; lastLapTimes[sid] = formatSW(swElapsed); renderRunnerGrid(); }
-let prEditTargetStudent = null;
 
 function renderRunnerGrid() {
   const p = state.activePeriod;
