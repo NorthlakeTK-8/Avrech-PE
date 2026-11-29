@@ -774,6 +774,7 @@ function renderRubricGrading() {
   const sel = document.getElementById("assignmentSelect"), cur = sel.value || state.assignments.at(0).id;
   sel.innerHTML = state.assignments.map(function(a){ return '<option value="' + a.id + '" ' + (a.id===cur?'selected':'') + '>' + a.name + ' (' + a.max + ' pts)</option>'; }).join("");
   const assign = state.assignments.find(function(a){return a.id===sel.value;}) || state.assignments.at(0), p = state.activePeriod;
+  if (!assign.scores) assign.scores = {};
   const tiers = [{label:"Exceeds",mult:1},{label:"Meets",mult:0.85},{label:"Approaching",mult:0.70},{label:"Beginning",mult:0.55}];
   document.getElementById("rubricGradingList").innerHTML = state.rosters[p].students.map(function(s) {
     const sc = assign.scores[s.id];
