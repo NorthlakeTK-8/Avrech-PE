@@ -446,6 +446,7 @@ function getStudentWeekRecord(p, sid) { if (!state.weeklyData[p]) state.weeklyDa
 function getStudentWeeklyScore(p, sid) { return Math.max(0, 50 - getStudentWeekRecord(p, sid).deductions.reduce(function(sum, d){ return sum + Number(d.pts); }, 0)); }
 
 function renderHome() {
+  if (!state.rosters || !state.rosters[state.activePeriod]) state.rosters = DEFAULT_ROSTERS;
   const pObj = state.rosters[state.activePeriod];
   const isWed = isWednesdaySchedule();
   const activeSched = isWed ? SCHEDULES.WED : SCHEDULES.REGULAR;
