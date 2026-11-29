@@ -218,7 +218,7 @@
     </div>
   </div>
 </div>
-  <div class="modal-backdrop" id="synopsisModal">
+   <div class="modal-backdrop" id="synopsisModal">
   <div class="modal">
     <h3 id="synopsisTitle">Student Weekly Synopsis</h3>
     <div id="synopsisBody"></div>
@@ -227,6 +227,34 @@
     </div>
   </div>
 </div>
+
+<div class="modal-backdrop" id="prEditModal">
+  <div class="modal">
+    <h3 id="prEditModalTitle">Edit Student PRs</h3>
+    <div class="form-group">
+      <label>Mile Run PR (e.g., 06:45.2):</label>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="editMilePrInput" placeholder="MM:SS.s (leave blank for none)">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('editMilePrInput').value=''">Reset Mile</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>PACER Laps PR (number of laps):</label>
+      <div style="display:flex;gap:6px;">
+        <input type="number" id="editPacerPrInput" min="0" placeholder="0">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('editPacerPrInput').value='0'">Reset PACER</button>
+      </div>
+    </div>
+    <div class="modal-footer" style="justify-content:space-between;">
+      <button type="button" class="btn btn-red btn-sm" onclick="resetBothStudentPRs()">Reset Both PRs</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('prEditModal')">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="saveEditedStudentPR()">Save PRs</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 
 <script>
 const DEFAULT_ROSTERS = {
