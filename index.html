@@ -384,7 +384,7 @@ function renderHome() {
   const activeSched = isWed ? SCHEDULES.WED : SCHEDULES.REGULAR;
 
   document.getElementById("activePeriodLabel").textContent = pObj.name + " (" + pObj.course + ")";
-  document.getElementById("periodGrid").innerHTML = Object.keys(state.rosters).map(function(p) {
+  const cardsHtml = Object.keys(state.rosters).map(function(p) {
     const r = state.rosters[p];
     const slot = activeSched.find(function(s) { return s.p === p; });
     const displayTime = slot ? formatSlotTime(slot) : (isWed ? "No Class (Wed)" : r.time);
@@ -392,7 +392,13 @@ function renderHome() {
 
     return '<button class="period-card ' + (p===state.activePeriod?'selected':'') + '"' + dimStyle + ' onclick="selectPeriod(\'' + p + '\')"><div class="p-title">' + r.name + ' • ' + r.course + '</div><div class="p-meta">' + r.students.length + ' Students • ' + displayTime + '</div></button>';
   }).join("");
+
+  document.getElementById("periodGrid").innerHTML = cardsHtml;
+  document.querySelectorAll(".sync-period-grid").forEach(function(grid) {
+    grid.innerHTML = cardsHtml;
+  });
 }
+
 const CANNED_FLAGS = {
   pos: ["Prepared for class", "Beat PR", "Helpful", "On-task"],
   neg: ["Non Suit", "Non Participant", "Behavior", "Technology Violation"]
