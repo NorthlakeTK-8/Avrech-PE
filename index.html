@@ -452,7 +452,7 @@ function renderHome() {
   const activeSched = isWed ? SCHEDULES.WED : SCHEDULES.REGULAR;
 
   document.getElementById("activePeriodLabel").textContent = pObj.name + " (" + pObj.course + ")";
-  const cardsHtml = Object.keys(state.rosters).map(function(p) {
+    const cardsHtml = Object.keys(state.rosters).filter(function(p) { return state.rosters[p] && state.rosters[p].students; }).map(function(p) {
     const r = state.rosters[p];
     const slot = activeSched.find(function(s) { return s.p === p; });
     const displayTime = slot ? formatSlotTime(slot) : (isWed ? "No Class (Wed)" : r.time);
