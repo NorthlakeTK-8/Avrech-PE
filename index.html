@@ -108,6 +108,8 @@
     }
   }
 </style>
+  <script src="https://gstatic.com"></script>
+<script src="https://gstatic.com"></script>
 </head>
 <body>
 <header>
@@ -292,9 +294,55 @@ const DEFAULT_ROSTERS = {
 <script>
 const STORAGE_KEY = "northlake_pe_avrech_v1", SNAPSHOT_KEY = "northlake_pe_snapshots_v1";
 let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || { activePeriod: "2", scheduleOverride: "AUTO", customLogo: "", rosters: DEFAULT_ROSTERS, weeklyData: {}, prs: {}, fitness: {}, assignments: [{ id: "a1", name: "Daily Skill & Effort Rubric", max: 20, scores: {} }], lockers: { Boys: [], Girls: [] }, archive: [] };
-let activeLockerGender = "Boys", modalTargetStudent = null, modalMingaType = "pos";
+let activeLockerGender = "Boys", modalTargetStudent = null, modalMingaType = "pos", prEditTargetStudent = null;
 
-function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); runDailyAutoBackup(); }
+// --- FIREBASE REALTIME SYNC ---
+const FIREBASE_SYNC_PIN = "JetsPE2026";
+const firebaseConfig = {
+  apiKey: "AIzaSyCqUBQFUlAzw00ohxlkD0snm9QAyMXJ1ns",
+  authDomain: "://firebaseapp.com",
+  databaseURL: "https://firebaseio.com",
+  projectId: "northlakepe-6a445",
+  storageBucket: "northlakepe-6a445.firebasestorage.app",
+  messagingSenderId: "595395078541",
+  appId: "1:595395078541:web:2eb621c5da6314e117f5c4"
+};
+
+let dbRef = null, isApplyingRemoteUpdate = false;
+if (window.firebase) {
+  firebase.initializeApp(firebaseConfig);
+  dbRef = firebase.database().ref(FIREBASE_SYNC_PIN + "/peState");
+
+  dbRef.on("value", function(snapshot) {
+    const remote = snapshot.val();
+    if (!remote) {
+      dbRef.set(JSON.parse(JSON.stringify(state)));
+      return;
+    }
+    const localStr = JSON.stringify(state);
+    const remoteStr = JSON.stringify(remote);
+    if (localStr !== remoteStr) {
+      isApplyingRemoteUpdate = true;
+      state = Object.assign({ activePeriod: "2", scheduleOverride: "AUTO", customLogo: "", rosters: DEFAULT_ROSTERS, weeklyData: {}, prs: {}, fitness: {}, assignments: [], lockers: { Boys: [], Girls: [] }, archive: [] }, remote);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      applyLogo();
+      updateClock();
+      refreshAll();
+      isApplyingRemoteUpdate = false;
+    }
+    const badge = document.getElementById("backupStatus");
+    if (badge) badge.textContent = "☁ Cloud Synced " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+  });
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  runDailyAutoBackup();
+  if (dbRef && !isApplyingRemoteUpdate) {
+    dbRef.set(JSON.parse(JSON.stringify(state)));
+  }
+}
+
 function applyLogo() { if (state.customLogo) { const img = document.getElementById("schoolLogoImg"); img.src = state.customLogo; img.style.display = "block"; document.getElementById("logoFallback").style.display = "none"; } }
 function handleLogoUpload(e) { const file = e.target.files.item(0); if (!file) return; const r = new FileReader(); r.onload = function(ev) { state.customLogo = ev.target.result; saveState(); applyLogo(); alert("Logo updated!"); }; r.readAsDataURL(file); }
 function runDailyAutoBackup() {
