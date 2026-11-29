@@ -352,7 +352,24 @@ function formatMMSS(s) { return String(Math.floor(s/60)).padStart(2,"0") + ":" +
 setInterval(updateClock, 1000);
 
 function switchTab(id, btn) { document.querySelectorAll(".tab-pane").forEach(function(p){p.classList.remove("active");}); document.querySelectorAll("nav button").forEach(function(b){b.classList.remove("active");}); document.getElementById("tab-"+id).classList.add("active"); btn.classList.add("active"); refreshAll(); }
-function selectPeriod(p) { state.activePeriod = p; saveState(); refreshAll(); }
+  function renderPeriodDropdowns() {
+  const optionsHtml = Object.keys(state.rosters).map(function(p) {
+    const r = state.rosters[p];
+    return '<option value="' + p + '"' + (p === state.activePeriod ? ' selected' : '') + '>' + r.name + ' • ' + r.course + ' (' + r.students.length + ')</option>';
+  }).join("");
+  const homeSel = document.getElementById("homePeriodDropdown");
+  const attSel = document.getElementById("attendancePeriodDropdown");
+  if (homeSel) homeSel.innerHTML = optionsHtml;
+  if (attSel) attSel.innerHTML = optionsHtml;
+}
+
+function selectPeriod(p) {
+  state.activePeriod = p;
+  saveState();
+  updateClock();
+  refreshAll();
+}
+
 function getStudentWeekRecord(p, sid) { if (!state.weeklyData[p]) state.weeklyData[p] = {}; if (!state.weeklyData[p][sid]) state.weeklyData[p][sid] = { absent:false, deductions:[], minga:[] }; return state.weeklyData[p][sid]; }
 function getStudentWeeklyScore(p, sid) { return Math.max(0, 50 - getStudentWeekRecord(p, sid).deductions.reduce(function(sum, d){ return sum + Number(d.pts); }, 0)); }
 
@@ -427,13 +444,14 @@ function renderPointsList() {
 function toggleAbsent(sid) {
   const r = getStudentWeekRecord(state.activePeriod, sid);
   const today = getTodayWeekdayMF();
-  const currentlyAbsent = r.days[today] === "Absent" || (r.absent && !r.days[today]);
-  if (currentlyAbsent) {
+  const cur = r.days[today] || (r.absent ? "Absent" : "Present");
+  const next = cur === "Present" ? "Tardy" : (cur === "Tardy" ? "Absent" : "Present");
+  if (next === "Present") {
     r.absent = false;
     delete r.days[today];
   } else {
-    r.absent = true;
-    r.days[today] = "Absent";
+    r.absent = (next === "Absent");
+    r.days[today] = next;
   }
   saveState();
   renderPointsList();
@@ -600,13 +618,53 @@ function toggleStopwatch() { if (swRunning) { clearInterval(swInterval); swRunni
 function resetStopwatch() { clearInterval(swInterval); swRunning = false; swElapsed = 0; lapCounts = {}; lastLapTimes = {}; document.getElementById("stopwatchDisplay").textContent = "00:00.0"; document.getElementById("swStartBtn").textContent = "▶ Start"; renderRunnerGrid(); }
 function formatSW(ms) { const s = ms/1000; return String(Math.floor(s/60)).padStart(2,"0") + ":" + (s%60).toFixed(1).padStart(4,"0"); }
 function recordRunnerLap(sid) { lapCounts[sid] = (lapCounts[sid]||0) + 1; lastLapTimes[sid] = formatSW(swElapsed); renderRunnerGrid(); }
+let prEditTargetStudent = null;
+
 function renderRunnerGrid() {
   const p = state.activePeriod;
   document.getElementById("runnerGrid").innerHTML = state.rosters[p].students.map(function(s) {
     const pr = state.prs[s.id] || {};
-    return '<button class="runner-btn" onclick="recordRunnerLap(\'' + s.id + '\')"><span class="r-name">#' + s.num + ' ' + s.name + '</span><span class="r-laps">Laps: ' + (lapCounts[s.id]||0) + ' (' + (lastLapTimes[s.id]||"Tap") + ')</span><span style="font-size:0.68rem;color:var(--muted);">PR: ' + (pr.mile||"--") + ' / ' + (pr.pacer||0) + 'p</span></button>';
+    return '<div class="runner-btn" style="display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
+      '<div onclick="recordRunnerLap(\'' + s.id + '\')" style="cursor:pointer;">' +
+        '<span class="r-name">#' + s.num + ' ' + s.name + '</span>' +
+        '<span class="r-laps">Laps: ' + (lapCounts[s.id]||0) + ' (' + (lastLapTimes[s.id]||"Tap") + ')</span>' +
+      '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px dashed var(--border);font-size:0.68rem;color:var(--muted);">' +
+        '<span>PR: <strong>' + (pr.mile||"--") + '</strong> / <strong>' + (pr.pacer||0) + 'p</strong></span>' +
+        '<button type="button" onclick="openPrEditModal(\'' + s.id + '\')" style="background:var(--jets-sky-light);border:1px solid var(--jets-sky);color:var(--jets-navy);font-weight:700;font-size:0.65rem;padding:2px 6px;border-radius:5px;cursor:pointer;">✎ PR</button>' +
+      '</div>' +
+    '</div>';
   }).join("");
 }
+
+function openPrEditModal(sid) {
+  prEditTargetStudent = sid;
+  const s = state.rosters[state.activePeriod].students.find(function(x){ return x.id === sid; });
+  const pr = state.prs[sid] || { mile: "", pacer: 0 };
+  document.getElementById("prEditModalTitle").textContent = "#" + s.num + " " + s.name + " • PRs";
+  document.getElementById("editMilePrInput").value = pr.mile || "";
+  document.getElementById("editPacerPrInput").value = pr.pacer || 0;
+  document.getElementById("prEditModal").classList.add("open");
+}
+
+function saveEditedStudentPR() {
+  if (!prEditTargetStudent) return;
+  const mileVal = document.getElementById("editMilePrInput").value.trim();
+  const pacerVal = Math.max(0, parseInt(document.getElementById("editPacerPrInput").value, 10) || 0);
+  state.prs[prEditTargetStudent] = { mile: mileVal, pacer: pacerVal };
+  saveState();
+  closeModal("prEditModal");
+  renderRunnerGrid();
+}
+
+function resetBothStudentPRs() {
+  if (!prEditTargetStudent) return;
+  state.prs[prEditTargetStudent] = { mile: "", pacer: 0 };
+  saveState();
+  closeModal("prEditModal");
+  renderRunnerGrid();
+}
+
 function saveTimerPRs() {
   const mode = document.getElementById("timerModeSelect").value; let up = 0;
   Object.keys(lapCounts).forEach(function(sid) { if (!state.prs[sid]) state.prs[sid] = { mile:"", pacer:0 }; if (mode==="mile" && lastLapTimes[sid]) { state.prs[sid].mile = lastLapTimes[sid]; up++; } else if (mode==="pacer" && lapCounts[sid] > (state.prs[sid].pacer||0)) { state.prs[sid].pacer = lapCounts[sid]; up++; } });
