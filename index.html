@@ -836,7 +836,37 @@ function addLocker() {
   renderLockers();
 }
 
+let editLockerIndex = null;
+
+function openEditLockerModal(origIdx) {
+  const l = state.lockers[activeLockerGender][origIdx];
+  if (!l) return;
+  editLockerIndex = origIdx;
+  document.getElementById("editLockerNum").value = l.num || "";
+  document.getElementById("editLockerStudent").value = l.student || "";
+  document.getElementById("editLockerGrade").value = l.grade || "7";
+  document.getElementById("editLockerCombo").value = l.combo || "";
+  document.getElementById("editLockerModal").classList.add("open");
+}
+
+function saveEditedLocker() {
+  if (editLockerIndex === null) return;
+  const n = document.getElementById("editLockerNum").value.trim();
+  if (!n) return;
+  state.lockers[activeLockerGender][editLockerIndex] = {
+    num: n,
+    student: document.getElementById("editLockerStudent").value.trim(),
+    grade: document.getElementById("editLockerGrade").value,
+    combo: document.getElementById("editLockerCombo").value.trim()
+  };
+  editLockerIndex = null;
+  saveState();
+  closeModal("editLockerModal");
+  renderLockers();
+}
+
 function deleteLocker(origIdx) {
+  if (!confirm("Delete Locker #" + (state.lockers[activeLockerGender][origIdx].num || "") + "?")) return;
   state.lockers[activeLockerGender].splice(origIdx, 1);
   saveState();
   renderLockers();
@@ -871,7 +901,10 @@ function renderLockers() {
           '<div class="locker-student">' + (l.student || "Unassigned") + '</div>' +
           '<div class="locker-meta">Locker #' + l.num + ' • ' + gradeLabel + '</div>' +
         '</div>' +
-        '<button class="btn btn-sm btn-outline" style="padding:2px 6px;" onclick="deleteLocker(' + l.origIdx + ')">✕</button>' +
+        '<div style="display:flex;gap:4px;flex-shrink:0;">' +
+          '<button class="btn btn-sm btn-sky" style="padding:2px 6px;" title="Edit Locker" onclick="openEditLockerModal(' + l.origIdx + ')">✎</button>' +
+          '<button class="btn btn-sm btn-outline" style="padding:2px 6px;" title="Delete Locker" onclick="deleteLocker(' + l.origIdx + ')">✕</button>' +
+        '</div>' +
       '</div>' +
       '<div class="locker-combo-pill">Combo: ' + (l.combo || "—") + '</div>' +
     '</div>';
