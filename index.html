@@ -83,7 +83,13 @@
   .rng-number { font-size: 3.5rem; font-weight: 900; color: var(--jets-navy); line-height: 1; }
   .rng-student { font-size: 1.1rem; font-weight: 700; color: var(--jets-blue); margin-top: 6px; }
   .fitness-row { display: grid; grid-template-columns: 1.5fr repeat(4, 1fr); gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.8rem; }
-    .fitness-row input { padding: 5px; text-align: center; font-size: 0.8rem; }
+  .fitness-row input { padding: 5px; text-align: center; font-size: 0.8rem; }
+  .locker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+  .locker-card { background: #fff; border: 1.5px solid var(--border); border-top: 3px solid var(--jets-navy); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+  .locker-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .locker-student { font-weight: 800; font-size: 0.86rem; color: var(--jets-navy); line-height: 1.2; }
+  .locker-meta { font-size: 0.72rem; color: var(--jets-silver); font-weight: 700; margin-top: 2px; }
+  .locker-combo-pill { background: var(--jets-sky-light); border: 1px solid var(--jets-sky); color: var(--jets-navy); font-weight: 800; font-size: 0.78rem; padding: 4px 8px; border-radius: 6px; text-align: center; }
   @media (max-width: 600px) {
     .sync-period-grid {
       grid-template-columns: repeat(5, 1fr);
@@ -200,9 +206,22 @@
   <div id="tab-lockers" class="tab-pane">
     <div class="card">
       <h2><span>Locker Room Combinations</span><div style="display:flex;gap:4px;"><button class="btn btn-primary btn-sm" id="btnBoysLocker" onclick="switchLockerGender('Boys')">Boys</button><button class="btn btn-outline btn-sm" id="btnGirlsLocker" onclick="switchLockerGender('Girls')">Girls</button></div></h2>
-      <div style="display:grid;grid-template-columns:80px 1fr 110px auto;gap:6px;margin-bottom:10px;"><input type="text" id="newLockerNum" placeholder="Locker #"><input type="text" id="newLockerStudent" placeholder="Student Name"><input type="text" id="newLockerCombo" placeholder="Combo"><button class="btn btn-green btn-sm" onclick="addLocker()">Add</button></div>
-      <input type="text" id="lockerSearch" placeholder="Search locker #, student, or combo..." oninput="renderLockers()" style="margin-bottom:8px;">
-      <div id="lockerList"></div>
+      <div style="display:grid;grid-template-columns:75px 1fr 78px 100px auto;gap:6px;margin-bottom:10px;">
+        <input type="text" id="newLockerNum" placeholder="Locker #">
+        <input type="text" id="newLockerStudent" placeholder="Student Name (Last, First)">
+        <select id="newLockerGrade"><option value="7">7th Gr</option><option value="8">8th Gr</option></select>
+        <input type="text" id="newLockerCombo" placeholder="Combo">
+        <button class="btn btn-green btn-sm" onclick="addLocker()">Add</button>
+      </div>
+      <div style="display:grid;grid-template-columns:130px 1fr;gap:6px;margin-bottom:10px;">
+        <select id="lockerGradeFilter" onchange="renderLockers()">
+          <option value="ALL">All Grades</option>
+          <option value="7">7th Grade</option>
+          <option value="8">8th Grade</option>
+        </select>
+        <input type="text" id="lockerSearch" placeholder="Search student, locker #, or combo..." oninput="renderLockers()">
+      </div>
+      <div id="lockerList" class="locker-grid"></div>
     </div>
     <div class="card">
       <h2>Weekly & Trimester Archive Search</h2>
