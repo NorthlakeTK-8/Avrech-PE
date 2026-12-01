@@ -293,6 +293,19 @@
     </div>
   </div>
 </div>
+<div class="modal-backdrop" id="editLockerModal">
+  <div class="modal">
+    <h3>Edit Locker Assignment</h3>
+    <div class="form-group"><label>Locker #:</label><input type="text" id="editLockerNum"></div>
+    <div class="form-group"><label>Student Name (Last, First):</label><input type="text" id="editLockerStudent" placeholder="Leave blank if unassigned"></div>
+    <div class="form-group"><label>Grade:</label><select id="editLockerGrade"><option value="7">7th Grade</option><option value="8">8th Grade</option></select></div>
+    <div class="form-group"><label>Combination:</label><input type="text" id="editLockerCombo" placeholder="e.g., 12-24-06"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="closeModal('editLockerModal')">Cancel</button>
+      <button type="button" class="btn btn-primary" onclick="saveEditedLocker()">Save Changes</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const DEFAULT_ROSTERS = {
