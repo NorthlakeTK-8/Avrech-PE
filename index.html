@@ -807,11 +807,62 @@ function setRubricScore(aid, sid, pts) { state.assignments.find(function(a){retu
 function copyRubricScores() { const assign = state.assignments.find(function(a){return a.id===document.getElementById("assignmentSelect").value;}); navigator.clipboard.writeText(state.rosters[state.activePeriod].students.map(function(s){return assign.scores[s.id]!==undefined?assign.scores[s.id]:"";}).join("\n")); alert("Copied scores!"); }
 
 function switchLockerGender(g) { activeLockerGender = g; document.getElementById("btnBoysLocker").className = g==="Boys"?"btn btn-primary btn-sm":"btn btn-outline btn-sm"; document.getElementById("btnGirlsLocker").className = g==="Girls"?"btn btn-primary btn-sm":"btn btn-outline btn-sm"; renderLockers(); }
-function addLocker() { const n = document.getElementById("newLockerNum").value.trim(), s = document.getElementById("newLockerStudent").value.trim(), c = document.getElementById("newLockerCombo").value.trim(); if (!n) return; state.lockers[activeLockerGender].push({num:n,student:s,combo:c}); document.getElementById("newLockerNum").value=""; document.getElementById("newLockerStudent").value=""; document.getElementById("newLockerCombo").value=""; saveState(); renderLockers(); }
-function deleteLocker(idx) { state.lockers[activeLockerGender].splice(idx, 1); saveState(); renderLockers(); }
+function addLocker() {
+  const n = document.getElementById("newLockerNum").value.trim();
+  const s = document.getElementById("newLockerStudent").value.trim();
+  const g = document.getElementById("newLockerGrade").value;
+  const c = document.getElementById("newLockerCombo").value.trim();
+  if (!n) return;
+  if (!state.lockers) state.lockers = { Boys: [], Girls: [] };
+  if (!Array.isArray(state.lockers[activeLockerGender])) state.lockers[activeLockerGender] = [];
+  state.lockers[activeLockerGender].push({ num: n, student: s, grade: g, combo: c });
+  document.getElementById("newLockerNum").value = "";
+  document.getElementById("newLockerStudent").value = "";
+  document.getElementById("newLockerCombo").value = "";
+  saveState();
+  renderLockers();
+}
+
+function deleteLocker(origIdx) {
+  state.lockers[activeLockerGender].splice(origIdx, 1);
+  saveState();
+  renderLockers();
+}
+
 function renderLockers() {
-  const q = document.getElementById("lockerSearch").value.toLowerCase(), list = state.lockers[activeLockerGender] || [];
-  document.getElementById("lockerList").innerHTML = list.filter(function(l){return l.num.toLowerCase().includes(q)||l.student.toLowerCase().includes(q)||l.combo.toLowerCase().includes(q);}).map(function(l, idx){ return '<div class="student-row"><div><strong>Locker #' + l.num + '</strong> • ' + (l.student||"Unassigned") + ' <span style="background:var(--jets-sky-light);border:1px solid var(--jets-sky);padding:2px 6px;border-radius:4px;font-weight:700;margin-left:6px;">Combo: ' + (l.combo||"—") + '</span></div><button class="btn btn-sm btn-outline" onclick="deleteLocker(' + idx + ')">✕</button></div>'; }).join("") || '<p style="font-size:0.8rem;color:var(--muted);">No lockers added yet.</p>';
+  const q = document.getElementById("lockerSearch").value.toLowerCase();
+  const gFilt = document.getElementById("lockerGradeFilter").value;
+  const rawList = (state.lockers && Array.isArray(state.lockers[activeLockerGender])) ? state.lockers[activeLockerGender] : [];
+
+  const filteredSorted = rawList
+    .map(function(l, idx) { return Object.assign({}, l, { origIdx: idx }); })
+    .filter(function(l) {
+      const matchesGrade = (gFilt === "ALL") || (String(l.grade || "") === gFilt);
+      const matchesText = (l.num || "").toLowerCase().includes(q) || (l.student || "").toLowerCase().includes(q) || (l.combo || "").toLowerCase().includes(q);
+      return matchesGrade && matchesText;
+    })
+    .sort(function(a, b) {
+      const nameA = (a.student || "").trim().toLowerCase();
+      const nameB = (b.student || "").trim().toLowerCase();
+      if (!nameA && !nameB) return String(a.num).localeCompare(String(b.num), undefined, { numeric: true });
+      if (!nameA) return 1;
+      if (!nameB) return -1;
+      return nameA.localeCompare(nameB);
+    });
+
+  document.getElementById("lockerList").innerHTML = filteredSorted.map(function(l) {
+    const gradeLabel = l.grade ? (l.grade + "th Gr") : "No Grade";
+    return '<div class="locker-card">' +
+      '<div class="locker-card-top">' +
+        '<div>' +
+          '<div class="locker-student">' + (l.student || "Unassigned") + '</div>' +
+          '<div class="locker-meta">Locker #' + l.num + ' • ' + gradeLabel + '</div>' +
+        '</div>' +
+        '<button class="btn btn-sm btn-outline" style="padding:2px 6px;" onclick="deleteLocker(' + l.origIdx + ')">✕</button>' +
+      '</div>' +
+      '<div class="locker-combo-pill">Combo: ' + (l.combo || "—") + '</div>' +
+    '</div>';
+  }).join("") || '<p style="font-size:0.8rem;color:var(--muted);grid-column:1/-1;">No lockers matching filter.</p>';
 }
 
 function openArchiveWeekModal() { document.getElementById("archiveWeekLabel").value = "Week of " + new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}); document.getElementById("archiveModal").classList.add("open"); }
