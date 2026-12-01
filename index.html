@@ -491,23 +491,25 @@ function getStudentWeekRecord(p, sid) {
 function renderPointsList() {
   const p = state.activePeriod, r = state.rosters[p], q = document.getElementById("studentSearch").value.toLowerCase();
   const today = getTodayWeekdayMF();
+  const todayDateStr = new Date().toLocaleDateString("en-US", { weekday:"short", month:"short", day:"numeric" });
   document.getElementById("pointsHeaderTitle").textContent = r.name + " (" + r.course + ") • Attendance & Points (/50)";
   document.getElementById("pointsStudentList").innerHTML = r.students.filter(function(s){ return s.name.toLowerCase().includes(q) || s.num.includes(q); }).map(function(s) {
     const rec = getStudentWeekRecord(p, s.id), score = getStudentWeeklyScore(p, s.id);
-    const isAbsentToday = rec.days[today] === "Absent" || (rec.absent && !rec.days[today]);
+    const isAbsentToday = rec.days[today] === "Absent";
     const isTardyToday = rec.days[today] === "Tardy";
-    const pos = rec.minga.filter(function(m){return m.type==="pos";}).length, neg = rec.minga.filter(function(m){return m.type==="neg";}).length;
-    const absCount = WEEKDAYS_MF.filter(function(d){ return rec.days[d] === "Absent"; }).length;
-    const tardyCount = WEEKDAYS_MF.filter(function(d){ return rec.days[d] === "Tardy"; }).length;
+    const todayMinga = rec.minga.filter(function(m){ return m.date === todayDateStr; });
+    const pos = todayMinga.filter(function(m){ return m.type === "pos"; }).length;
+    const neg = todayMinga.filter(function(m){ return m.type === "neg"; }).length;
+    const todayDedCount = rec.deductions.filter(function(d){ return d.date === todayDateStr; }).length;
 
     return '<div class="student-row" style="' + (isAbsentToday?'opacity:0.55;':'') + '">' +
       '<div class="s-info" onclick="openSynopsis(\'' + s.id + '\')">' +
         '<span class="s-num">#' + s.num + '</span><span class="s-name">' + s.name + '</span>' +
         '<div class="s-badges">' +
           '<span>ID: ' + s.id + '</span>' +
-          (absCount ? '<span style="color:var(--red);font-weight:700;">• ' + absCount + ' Abs</span>' : '') +
-          (tardyCount ? '<span style="color:var(--amber);font-weight:700;">• ' + tardyCount + ' Tardy</span>' : '') +
-          (rec.deductions.length ? '<span style="color:var(--red);font-weight:700;">• ' + rec.deductions.length + ' ded</span>' : '') +
+          (isAbsentToday ? '<span style="color:var(--red);font-weight:700;">• Absent</span>' : '') +
+          (isTardyToday ? '<span style="color:var(--amber);font-weight:700;">• Tardy</span>' : '') +
+          (todayDedCount ? '<span style="color:var(--red);font-weight:700;">• ' + todayDedCount + ' ded</span>' : '') +
           (pos ? '<span style="color:var(--green);font-weight:700;">• ✔ ' + pos + '</span>' : '') +
           (neg ? '<span style="color:var(--red);font-weight:700;">• 🚩 ' + neg + '</span>' : '') +
         '</div>' +
