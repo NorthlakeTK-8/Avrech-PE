@@ -708,63 +708,41 @@ function submitMinga() {
   renderPointsList();
 }
 
-function openSynopsis(sid) {
+function saveStudentWeeklyNote(sid) {
   const p = state.activePeriod;
-  const s = state.rosters[p].students.find(function(x){return x.id===sid;});
   const rec = getStudentWeekRecord(p, sid);
-  const score = getStudentWeeklyScore(p, sid);
-  const pr = state.prs[sid] || { mile:"—", pacer:0 };
+  const box = document.getElementById("synopsisNotesInput");
+  if (!box) return;
+  rec.notes = box.value.trim();
+  saveState();
+  const status = document.getElementById("synopsisNoteSavedMsg");
+  if (status) {
+    status.textContent = "✓ Note saved";
+    setTimeout(function() { if (status) status.textContent = ""; }, 2000);
+  }
+}
 
-  const absentDays = WEEKDAYS_MF.filter(function(d){ return rec.days[d] === "Absent"; });
-  const tardyDays = WEEKDAYS_MF.filter(function(d){ return rec.days[d] === "Tardy"; });
-  const posList = rec.minga.map(function(m, idx){ return Object.assign({}, m, { origIdx: idx }); }).filter(function(m){ return m.type === "pos"; });
-  const negList = rec.minga.map(function(m, idx){ return Object.assign({}, m, { origIdx: idx }); }).filter(function(m){ return m.type === "neg"; });
+function openSynopsis(sid) {
+  const p = state.activePeriod, st = state.rosters[p].students.find(function(x){return x.id===sid;}), rec = getStudentWeekRecord(p, sid), sc = getStudentWeeklyScore(p, sid);
+  document.getElementById("synopsisTitle").textContent = "#" + st.num + " " + st.name + " • Weekly Synopsis";
+  const mfHtml = WEEKDAYS_MF.map(function(day) {
+    const val = rec.days[day] || "Present";
+    const bg = val === "Absent" ? "#fee2e2;color:#b91c1c;border-color:#fca5a5;" : (val === "Tardy" ? "#fef3c7;color:#b45309;border-color:#fcd34d;" : "#dcfce7;color:#15803d;border-color:#86efac;");
+    return '<button type="button" onclick="setSynopsisDay(\'' + sid + '\',\'' + day + '\')" style="flex:1;padding:8px 4px;border-radius:8px;border:1.5px solid ' + bg + 'font-weight:800;font-size:0.75rem;cursor:pointer;">' + day + '<br><span style="font-size:0.7rem;font-weight:700;">' + val + '</span></button>';
+  }).join("");
 
-  let html = '<p style="margin:0 0 6px;"><strong>ID:</strong> ' + s.id + ' • <strong>Weekly Score:</strong> ' + score + '/50</p>';
-  html += '<p style="margin:0 0 10px;font-size:0.82rem;"><strong>PRs:</strong> Mile: <b>' + (pr.mile||"—") + '</b> | PACER: <b>' + (pr.pacer||0) + ' laps</b></p>';
-
-  html += '<h4 style="margin:10px 0 6px;">M–F Attendance <span style="font-size:0.72rem;font-weight:500;color:var(--muted);">(tap day to change)</span></h4>';
-  html += '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px;">';
-  WEEKDAYS_MF.forEach(function(day) {
-    const status = rec.days[day] || "Present";
-    const bg = status === "Absent" ? "#fee2e2" : (status === "Tardy" ? "#fef3c7" : "#dcfce7");
-    const col = status === "Absent" ? "#991b1b" : (status === "Tardy" ? "#92400e" : "#166534");
-    html += '<button type="button" onclick="cycleDayAttendance(\'' + sid + '\',\'' + day + '\')" style="background:' + bg + ';color:' + col + ';border:1px solid ' + col + ';border-radius:8px;padding:6px 2px;text-align:center;cursor:pointer;">' +
-      '<div style="font-weight:800;font-size:0.78rem;">' + day + '</div>' +
-      '<div style="font-size:0.68rem;font-weight:700;margin-top:2px;">' + status + '</div>' +
-    '</button>';
-  });
-  html += '</div>';
-  html += '<div style="font-size:0.78rem;margin-bottom:10px;color:var(--jets-navy);">' +
-    '<strong>Days Absent:</strong> ' + (absentDays.length ? absentDays.join(", ") : "None") + ' &nbsp;|&nbsp; ' +
-    '<strong>Days Tardy:</strong> ' + (tardyDays.length ? tardyDays.join(", ") : "None") +
+  let html = '<p style="margin-bottom:8px;"><strong>Current Weekly Score:</strong> ' + sc + '/50</p>';
+  html += '<div style="margin-bottom:12px;"><strong style="font-size:0.82rem;display:block;margin-bottom:6px;">Daily Attendance (Tap a day to toggle):</strong><div style="display:flex;gap:6px;">' + mfHtml + '</div></div>';
+  html += '<div style="margin-bottom:12px;background:var(--jets-sky-light);border:1.5px solid var(--jets-sky);border-radius:8px;padding:8px;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
+      '<strong style="font-size:0.82rem;color:var(--jets-navy);">📝 Teacher Notes / Details:</strong>' +
+      '<span id="synopsisNoteSavedMsg" style="font-size:0.74rem;font-weight:800;color:var(--green);"></span>' +
+    '</div>' +
+    '<textarea id="synopsisNotesInput" rows="3" placeholder="Add injury notes, parent contact, excused pass details, effort notes..." style="width:100%;font-size:0.84rem;margin-bottom:6px;">' + (rec.notes || "") + '</textarea>' +
+    '<button type="button" class="btn btn-primary btn-sm" onclick="saveStudentWeeklyNote(\'' + sid + '\')">💾 Save Note</button>' +
   '</div>';
-
-  html += '<h4 style="margin:10px 0 6px;color:var(--green);">✔ Positive Interactions (' + posList.length + ')</h4>';
-  html += posList.length ? posList.map(function(m){
-    return '<div style="background:#f0fdf4;border-left:3px solid var(--green);padding:8px;border-radius:8px;margin-bottom:6px;font-size:0.82rem;display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-      '<div><b>' + m.date + ':</b> ' + m.notes + '</div>' +
-      '<button class="btn btn-sm btn-outline" onclick="removeMinga(\'' + sid + '\',' + m.origIdx + ')">Undo</button>' +
-    '</div>';
-  }).join("") : '<p style="font-size:0.8rem;color:var(--muted);margin:0 0 8px;">No positive interactions logged this week.</p>';
-
-  html += '<h4 style="margin:10px 0 6px;color:var(--red);">🚩 Negative Interactions (' + negList.length + ')</h4>';
-  html += negList.length ? negList.map(function(m){
-    return '<div style="background:#fef2f2;border-left:3px solid var(--red);padding:8px;border-radius:8px;margin-bottom:6px;font-size:0.82rem;display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-      '<div><b>' + m.date + ':</b> ' + m.notes + '</div>' +
-      '<button class="btn btn-sm btn-outline" onclick="removeMinga(\'' + sid + '\',' + m.origIdx + ')">Undo</button>' +
-    '</div>';
-  }).join("") : '<p style="font-size:0.8rem;color:var(--muted);margin:0 0 8px;">No negative interactions logged this week.</p>';
-
-  html += '<h4 style="margin:10px 0 6px;">Point Deductions (' + rec.deductions.length + ')</h4>';
-  html += rec.deductions.length ? rec.deductions.map(function(d, idx){
-    return '<div style="background:#fffbeb;border-left:3px solid var(--amber);padding:8px;border-radius:8px;margin-bottom:6px;font-size:0.82rem;display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-      '<div><b>-' + d.pts + ' pts • ' + d.reason + '</b> (' + d.date + ')' + (d.notes ? '<br>' + d.notes : '') + '</div>' +
-      '<button class="btn btn-sm btn-outline" onclick="removeDeduction(\'' + sid + '\',' + idx + ')">Undo</button>' +
-    '</div>';
-  }).join("") : '<p style="font-size:0.8rem;color:var(--muted);margin:0;">None.</p>';
-
-  document.getElementById("synopsisTitle").textContent = "#" + s.num + " " + s.name;
+  html += '<p><strong>Point Deductions (' + rec.deductions.length + '):</strong></p>' + (rec.deductions.map(function(d){ return '<div style="padding:4px 0;border-bottom:1px solid var(--border);">-'+d.pts+' pts ('+d.reason+') — '+d.notes+' <span style="color:var(--muted);">['+d.date+']</span></div>'; }).join("") || '<p style="color:var(--muted);">None this week.</p>');
+  html += '<p style="margin-top:10px;"><strong>Minga Log (' + rec.minga.length + '):</strong></p>' + (rec.minga.map(function(m){ return '<div style="padding:4px 0;border-bottom:1px solid var(--border);">'+(m.type==='pos'?'✔ Positive':'🚩 Flag')+' — '+m.notes+' <span style="color:var(--muted);">['+m.date+']</span></div>'; }).join("") || '<p style="color:var(--muted);">None this week.</p>');
   document.getElementById("synopsisBody").innerHTML = html;
   document.getElementById("synopsisModal").classList.add("open");
 }
