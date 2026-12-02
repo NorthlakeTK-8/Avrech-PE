@@ -756,6 +756,8 @@ function closeModal(id) { document.getElementById(id).classList.remove("open"); 
 function copyScoresForAeries() { const p = state.activePeriod; navigator.clipboard.writeText(state.rosters[p].students.map(function(s){return getStudentWeeklyScore(p, s.id);}).join("\n")); alert("Copied scores in Aeries order!"); }
 function exportAeriesScoresCSV() { const p = state.activePeriod; let csv = "Student ID,Student Name,Weekly Score\n"; state.rosters[p].students.forEach(function(s){ csv += s.id + ',"' + s.name + '",' + getStudentWeeklyScore(p, s.id) + '\n'; }); downloadFile(csv, "Aeries_Grades_Per" + p + ".csv", "text/csv"); }
 var swTimer = null, swRunning = false, swElapsed = 0, swStart = 0, lapCounts = {}, lastLapTimes = {}, lapTimeHistory = {};
+var chuteQueue = [], selectedChuteId = null, chuteCounter = 0;
+
 function toggleStopwatch() {
   const btn = document.getElementById("swStartBtn");
   if (swRunning) {
@@ -772,16 +774,101 @@ function toggleStopwatch() {
     }, 100);
   }
 }
-function resetStopwatch() { clearInterval(swTimer); swRunning = false; swElapsed = 0; lapCounts = {}; lastLapTimes = {}; lapTimeHistory = {}; document.getElementById("stopwatchDisplay").textContent = "00:00.0"; document.getElementById("swStartBtn").textContent = "▶ Start"; renderRunnerGrid(); }
+
+function resetStopwatch() {
+  clearInterval(swTimer);
+  swRunning = false;
+  swElapsed = 0;
+  lapCounts = {};
+  lastLapTimes = {};
+  lapTimeHistory = {};
+  chuteQueue = [];
+  selectedChuteId = null;
+  chuteCounter = 0;
+  document.getElementById("stopwatchDisplay").textContent = "00:00.0";
+  document.getElementById("swStartBtn").textContent = "▶ Start";
+  renderChuteQueue();
+  renderRunnerGrid();
+}
+
 function formatSW(ms) { const s = ms/1000; return String(Math.floor(s/60)).padStart(2,"0") + ":" + (s%60).toFixed(1).padStart(4,"0"); }
 function getTargetLaps() {
   const sel = document.getElementById("targetLapsSelect");
   return sel ? Number(sel.value) : 0;
 }
 
+function stampChuteTime() {
+  chuteCounter++;
+  const id = "c_" + Date.now() + "_" + chuteCounter;
+  chuteQueue.push({ id: id, place: chuteCounter, time: formatSW(swElapsed) });
+  if (!selectedChuteId) selectedChuteId = id;
+  renderChuteQueue();
+  renderRunnerGrid();
+}
+
+function selectChuteItem(id) {
+  selectedChuteId = (selectedChuteId === id) ? null : id;
+  renderChuteQueue();
+  renderRunnerGrid();
+}
+
+function removeChuteItem(id, ev) {
+  if (ev) ev.stopPropagation();
+  chuteQueue = chuteQueue.filter(function(item) { return item.id !== id; });
+  if (selectedChuteId === id) selectedChuteId = chuteQueue.length ? chuteQueue[0].id : null;
+  renderChuteQueue();
+  renderRunnerGrid();
+}
+
+function clearChuteQueue() {
+  chuteQueue = [];
+  selectedChuteId = null;
+  renderChuteQueue();
+  renderRunnerGrid();
+}
+
+function renderChuteQueue() {
+  const bar = document.getElementById("chuteBar");
+  const list = document.getElementById("chuteQueueList");
+  if (!bar || !list) return;
+  if (!chuteQueue.length) {
+    bar.style.display = "none";
+    list.innerHTML = "";
+    return;
+  }
+  bar.style.display = "block";
+  list.innerHTML = chuteQueue.map(function(item) {
+    const isSel = item.id === selectedChuteId;
+    const style = isSel
+      ? 'background:var(--amber);color:#fff;border:2px solid var(--jets-navy);font-weight:900;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:0.84rem;display:inline-flex;align-items:center;gap:6px;'
+      : 'background:#fff;color:var(--jets-navy);border:1.5px solid var(--jets-navy);font-weight:700;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:0.84rem;display:inline-flex;align-items:center;gap:6px;';
+    return '<div style="' + style + '" onclick="selectChuteItem(\'' + item.id + '\')">' +
+      '<span>#' + item.place + ' • ' + item.time + '</span>' +
+      '<span style="font-size:0.72rem;opacity:0.8;padding-left:4px;" onclick="removeChuteItem(\'' + item.id + '\', event)">✕</span>' +
+    '</div>';
+  }).join("");
+}
+
 function recordRunnerLap(sid) {
   const target = getTargetLaps();
   const current = lapCounts[sid] || 0;
+
+  if (selectedChuteId) {
+    const chuteItem = chuteQueue.find(function(item) { return item.id === selectedChuteId; });
+    if (chuteItem) {
+      if (!lapTimeHistory[sid]) lapTimeHistory[sid] = [];
+      const finalLapNum = target > 0 ? target : (current + 1);
+      lapTimeHistory[sid].push(chuteItem.time);
+      lapCounts[sid] = finalLapNum;
+      lastLapTimes[sid] = chuteItem.time;
+      chuteQueue = chuteQueue.filter(function(item) { return item.id !== selectedChuteId; });
+      selectedChuteId = chuteQueue.length ? chuteQueue[0].id : null;
+      renderChuteQueue();
+      renderRunnerGrid();
+      return;
+    }
+  }
+
   if (target > 0 && current >= target) return;
   if (!lapTimeHistory[sid]) lapTimeHistory[sid] = [];
   const t = formatSW(swElapsed);
@@ -805,23 +892,30 @@ function undoRunnerLap(sid) {
 function renderRunnerGrid() {
   const p = state.activePeriod;
   const target = getTargetLaps();
-  document.getElementById("runnerGrid").innerHTML = state.rosters[p].students.map(function(s) {
+  const sortedStudents = state.rosters[p].students.slice().sort(function(a, b) {
+    const aDone = target > 0 && (lapCounts[a.id] || 0) >= target;
+    const bDone = target > 0 && (lapCounts[b.id] || 0) >= target;
+    if (aDone !== bDone) return aDone ? 1 : -1;
+    return Number(a.num) - Number(b.num);
+  });
+
+  document.getElementById("runnerGrid").innerHTML = sortedStudents.map(function(s) {
     const pr = state.prs[s.id] || {};
     const laps = lapCounts[s.id] || 0;
     const isFinished = target > 0 && laps >= target;
 
     const cardStyle = isFinished
       ? ' style="background:#dcfce7;border-color:var(--green);"'
-      : '';
+      : (selectedChuteId ? ' style="border-color:var(--amber);"' : '');
     const statusHtml = isFinished
       ? '<span class="r-laps" style="color:#166534;font-size:0.88rem;font-weight:900;">🏁 Final: ' + (lastLapTimes[s.id] || "--:--.-") + '</span>'
-      : '<span class="r-laps">Laps: ' + laps + (target > 0 ? '/' + target : '') + ' (' + (lastLapTimes[s.id] || "Tap") + ')</span>';
+      : '<span class="r-laps">Laps: ' + laps + (target > 0 ? '/' + target : '') + ' (' + (lastLapTimes[s.id] || (selectedChuteId ? "Tap to Assign Time" : "Tap")) + ')</span>';
     const undoBtnHtml = laps > 0
       ? '<button type="button" class="pr-edit-btn" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b;" onclick="undoRunnerLap(\'' + s.id + '\')">↩ -1</button>'
       : '';
 
     return '<div class="runner-card"' + cardStyle + '>' +
-      '<div class="runner-tap-area" style="' + (isFinished ? 'cursor:default;' : '') + '" onclick="recordRunnerLap(\'' + s.id + '\')">' +
+      '<div class="runner-tap-area" style="' + ((isFinished && !selectedChuteId) ? 'cursor:default;' : '') + '" onclick="recordRunnerLap(\'' + s.id + '\')">' +
         '<span class="r-name">#' + s.num + ' ' + s.name + '</span>' +
         statusHtml +
       '</div>' +
