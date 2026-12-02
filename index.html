@@ -172,7 +172,25 @@
   <div id="tab-timer" class="tab-pane">
     <div class="card">
       <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
-      <h2><span>Multi-Runner Mile & PACER Timer</span><select id="timerModeSelect" style="width:auto;padding:4px 8px;font-size:0.78rem;"><option value="mile">Mile Run (PR)</option><option value="pacer">PACER Laps (PR)</option></select></h2>
+      <h2>
+        <span>Multi-Runner Mile & PACER Timer</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <select id="targetLapsSelect" onchange="renderRunnerGrid()" style="width:auto;padding:4px 8px;font-size:0.78rem;">
+            <option value="0">Open Laps (PACER)</option>
+            <option value="1">1 Lap</option>
+            <option value="2">2 Laps</option>
+            <option value="3">3 Laps</option>
+            <option value="4" selected>4 Laps (Mile)</option>
+            <option value="5">5 Laps</option>
+            <option value="6">6 Laps</option>
+            <option value="8">8 Laps (2 Mile)</option>
+          </select>
+          <select id="timerModeSelect" style="width:auto;padding:4px 8px;font-size:0.78rem;">
+            <option value="mile">Mile Run (PR)</option>
+            <option value="pacer">PACER Laps (PR)</option>
+          </select>
+        </div>
+      </h2>
       <div class="stopwatch-display" id="stopwatchDisplay">00:00.0</div>
       <div class="timer-controls"><button class="btn btn-green" id="swStartBtn" onclick="toggleStopwatch()">▶ Start</button><button class="btn btn-amber" onclick="resetStopwatch()">↺ Reset</button><button class="btn btn-primary" onclick="saveTimerPRs()">💾 Save PRs</button></div>
       <div class="runner-grid" id="runnerGrid"></div>
