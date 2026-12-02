@@ -749,22 +749,67 @@ function exportAeriesScoresCSV() { const p = state.activePeriod; let csv = "Stud
 
 let swInterval = null, swElapsed = 0, swRunning = false, lapCounts = {}, lastLapTimes = {};
 function toggleStopwatch() { if (swRunning) { clearInterval(swInterval); swRunning = false; document.getElementById("swStartBtn").textContent = "▶ Resume"; } else { const st = Date.now() - swElapsed; swInterval = setInterval(function(){ swElapsed = Date.now() - st; document.getElementById("stopwatchDisplay").textContent = formatSW(swElapsed); }, 100); swRunning = true; document.getElementById("swStartBtn").textContent = "⏸ Pause"; } }
-function resetStopwatch() { clearInterval(swInterval); swRunning = false; swElapsed = 0; lapCounts = {}; lastLapTimes = {}; document.getElementById("stopwatchDisplay").textContent = "00:00.0"; document.getElementById("swStartBtn").textContent = "▶ Start"; renderRunnerGrid(); }
+function resetStopwatch() { clearInterval(swTimer); swRunning = false; swElapsed = 0; lapCounts = {}; lastLapTimes = {}; lapTimeHistory = {};
 function formatSW(ms) { const s = ms/1000; return String(Math.floor(s/60)).padStart(2,"0") + ":" + (s%60).toFixed(1).padStart(4,"0"); }
-function recordRunnerLap(sid) { lapCounts[sid] = (lapCounts[sid]||0) + 1; lastLapTimes[sid] = formatSW(swElapsed); renderRunnerGrid(); }
+function getTargetLaps() {
+  const sel = document.getElementById("targetLapsSelect");
+  return sel ? Number(sel.value) : 0;
+}
+
+let lapTimeHistory = {};
+
+function recordRunnerLap(sid) {
+  const target = getTargetLaps();
+  const current = lapCounts[sid] || 0;
+  if (target > 0 && current >= target) return;
+  if (!lapTimeHistory[sid]) lapTimeHistory[sid] = [];
+  const t = formatSW(swElapsed);
+  lapTimeHistory[sid].push(t);
+  lapCounts[sid] = current + 1;
+  lastLapTimes[sid] = t;
+  renderRunnerGrid();
+}
+
+function undoRunnerLap(sid) {
+  const current = lapCounts[sid] || 0;
+  if (current <= 0) return;
+  if (lapTimeHistory[sid]) lapTimeHistory[sid].pop();
+  lapCounts[sid] = current - 1;
+  lastLapTimes[sid] = (lapTimeHistory[sid] && lapTimeHistory[sid].length)
+    ? lapTimeHistory[sid][lapTimeHistory[sid].length - 1]
+    : "";
+  renderRunnerGrid();
+}
 
 function renderRunnerGrid() {
   const p = state.activePeriod;
+  const target = getTargetLaps();
   document.getElementById("runnerGrid").innerHTML = state.rosters[p].students.map(function(s) {
     const pr = state.prs[s.id] || {};
-    return '<div class="runner-btn" style="display:flex;flex-direction:column;justify-content:space-between;gap:6px;">' +
-      '<div onclick="recordRunnerLap(\'' + s.id + '\')" style="cursor:pointer;">' +
+    const laps = lapCounts[s.id] || 0;
+    const isFinished = target > 0 && laps >= target;
+
+    const cardStyle = isFinished
+      ? ' style="background:#dcfce7;border-color:var(--green);"'
+      : '';
+    const statusHtml = isFinished
+      ? '<span class="r-laps" style="color:#166534;font-size:0.88rem;font-weight:900;">🏁 Final: ' + (lastLapTimes[s.id] || "--:--.-") + '</span>'
+      : '<span class="r-laps">Laps: ' + laps + (target > 0 ? '/' + target : '') + ' (' + (lastLapTimes[s.id] || "Tap") + ')</span>';
+    const undoBtnHtml = laps > 0
+      ? '<button type="button" class="pr-edit-btn" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b;" onclick="undoRunnerLap(\'' + s.id + '\')">↩ -1</button>'
+      : '';
+
+    return '<div class="runner-card"' + cardStyle + '>' +
+      '<div class="runner-tap-area" style="' + (isFinished ? 'cursor:default;' : '') + '" onclick="recordRunnerLap(\'' + s.id + '\')">' +
         '<span class="r-name">#' + s.num + ' ' + s.name + '</span>' +
-        '<span class="r-laps">Laps: ' + (lapCounts[s.id]||0) + ' (' + (lastLapTimes[s.id]||"Tap") + ')</span>' +
+        statusHtml +
       '</div>' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px dashed var(--border);font-size:0.68rem;color:var(--muted);">' +
+      '<div class="runner-pr-row">' +
         '<span>PR: <strong>' + (pr.mile||"--") + '</strong> / <strong>' + (pr.pacer||0) + 'p</strong></span>' +
-        '<button type="button" onclick="openPrEditModal(\'' + s.id + '\')" style="background:var(--jets-sky-light);border:1px solid var(--jets-sky);color:var(--jets-navy);font-weight:700;font-size:0.65rem;padding:2px 6px;border-radius:5px;cursor:pointer;">✎ PR</button>' +
+        '<div style="display:flex;gap:4px;">' +
+          undoBtnHtml +
+          '<button type="button" class="pr-edit-btn" onclick="openPrEditModal(\'' + s.id + '\')">✎ PR</button>' +
+        '</div>' +
       '</div>' +
     '</div>';
   }).join("");
