@@ -757,7 +757,23 @@ function exportAeriesScoresCSV() { const p = state.activePeriod; let csv = "Stud
 
 let swInterval = null, swElapsed = 0, swRunning = false, lapCounts = {}, lastLapTimes = {};
 function toggleStopwatch() { if (swRunning) { clearInterval(swInterval); swRunning = false; document.getElementById("swStartBtn").textContent = "▶ Resume"; } else { const st = Date.now() - swElapsed; swInterval = setInterval(function(){ swElapsed = Date.now() - st; document.getElementById("stopwatchDisplay").textContent = formatSW(swElapsed); }, 100); swRunning = true; document.getElementById("swStartBtn").textContent = "⏸ Pause"; } }
-var lapTimeHistory = {};
+var swTimer = null, swRunning = false, swElapsed = 0, swStart = 0, lapCounts = {}, lastLapTimes = {}, lapTimeHistory = {};
+function toggleStopwatch() {
+  const btn = document.getElementById("swStartBtn");
+  if (swRunning) {
+    clearInterval(swTimer);
+    swRunning = false;
+    btn.textContent = "▶ Resume";
+  } else {
+    swStart = Date.now() - swElapsed;
+    swRunning = true;
+    btn.textContent = "⏸ Pause";
+    swTimer = setInterval(function() {
+      swElapsed = Date.now() - swStart;
+      document.getElementById("stopwatchDisplay").textContent = formatSW(swElapsed);
+    }, 100);
+  }
+}
 function resetStopwatch() { clearInterval(swTimer); swRunning = false; swElapsed = 0; lapCounts = {}; lastLapTimes = {}; lapTimeHistory = {}; document.getElementById("stopwatchDisplay").textContent = "00:00.0"; document.getElementById("swStartBtn").textContent = "▶ Start"; renderRunnerGrid(); }
 function formatSW(ms) { const s = ms/1000; return String(Math.floor(s/60)).padStart(2,"0") + ":" + (s%60).toFixed(1).padStart(4,"0"); }
 function getTargetLaps() {
