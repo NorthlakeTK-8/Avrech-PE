@@ -1146,7 +1146,7 @@ function confirmArchiveWeek() {
   Object.keys(state.rosters).filter(function(p){ return state.rosters[p] && state.rosters[p].students; }).forEach(function(p){
     state.rosters[p].students.forEach(function(s){
       const r = getStudentWeekRecord(p, s.id), sc = getStudentWeeklyScore(p, s.id);
-      if (r.deductions.length || r.minga.length || sc < 50) recs.push({period:p,student:s.name,id:s.id,score:sc,deductions:r.deductions,minga:r.minga});
+      if (r.deductions.length || r.minga.length || (r.notes && r.notes.trim()) || sc < 50) recs.push({period:p,student:s.name,id:s.id,score:sc,deductions:r.deductions,minga:r.minga,notes:r.notes||""});
     });
   });
   if (!Array.isArray(state.archive)) state.archive = [];
@@ -1159,10 +1159,10 @@ function confirmArchiveWeek() {
 }
 function renderArchive() {
   const tri = document.getElementById("archiveTriFilter").value, q = document.getElementById("archiveSearch").value.toLowerCase();
-    const filt = (state.archive || []).filter(function(a){ const recs = a.records || []; return (tri==="ALL"||a.trimester===tri) && (a.label.toLowerCase().includes(q)||a.date.includes(q)||recs.some(function(r){return r.student.toLowerCase().includes(q);})); });
+  const filt = (state.archive || []).filter(function(a){ const recs = a.records || []; return (tri==="ALL"||a.trimester===tri) && (a.label.toLowerCase().includes(q)||a.date.includes(q)||recs.some(function(r){return r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q);})); });
   document.getElementById("archiveList").innerHTML = filt.map(function(a){
     const recs = a.records || [];
-    const rHtml = recs.filter(function(r){return !q||r.student.toLowerCase().includes(q)||a.label.toLowerCase().includes(q);}).map(function(r){ return '<div style="padding:4px 0;border-top:1px dashed var(--jets-silver);"><b>Pr.' + r.period + ' ' + r.student + '</b> (' + r.score + '/50): ' + (r.deductions||[]).map(function(d){return '[-'+d.pts+' '+d.reason+': '+d.notes+']';}).join(" ") + ' ' + (r.minga||[]).map(function(m){return '[Minga '+(m.type==='pos'?'✔':'🚩')+': '+m.notes+']';}).join(" ") + '</div>'; }).join("") || "All students earned 50/50.";
+    const rHtml = recs.filter(function(r){return !q||r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q)||a.label.toLowerCase().includes(q);}).map(function(r){ return '<div style="padding:4px 0;border-top:1px dashed var(--jets-silver);"><b>Pr.' + r.period + ' ' + r.student + '</b> (' + r.score + '/50): ' + (r.deductions||[]).map(function(d){return '[-'+d.pts+' '+d.reason+': '+d.notes+']';}).join(" ") + ' ' + (r.minga||[]).map(function(m){return '[Minga '+(m.type==='pos'?'✔':'🚩')+': '+m.notes+']';}).join(" ") + (r.notes ? ' <span style="color:var(--jets-navy);font-weight:700;">[Note: ' + r.notes + ']</span>' : '') + '</div>'; }).join("") || "All students earned 50/50.";
     return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--jets-sky-light);"><strong>' + a.label + '</strong> • <span style="color:var(--jets-blue);font-weight:700;">' + a.trimester + '</span> (' + a.date + ')<div style="font-size:0.78rem;margin-top:6px;">' + rHtml + '</div></div>';
   }).join("") || '<p style="font-size:0.8rem;color:var(--muted);">No archived weeks matching filter.</p>';
 }
