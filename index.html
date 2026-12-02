@@ -754,9 +754,6 @@ function removeDeduction(sid, idx) {
 function closeModal(id) { document.getElementById(id).classList.remove("open"); }
 function copyScoresForAeries() { const p = state.activePeriod; navigator.clipboard.writeText(state.rosters[p].students.map(function(s){return getStudentWeeklyScore(p, s.id);}).join("\n")); alert("Copied scores in Aeries order!"); }
 function exportAeriesScoresCSV() { const p = state.activePeriod; let csv = "Student ID,Student Name,Weekly Score\n"; state.rosters[p].students.forEach(function(s){ csv += s.id + ',"' + s.name + '",' + getStudentWeeklyScore(p, s.id) + '\n'; }); downloadFile(csv, "Aeries_Grades_Per" + p + ".csv", "text/csv"); }
-
-let swInterval = null, swElapsed = 0, swRunning = false, lapCounts = {}, lastLapTimes = {};
-function toggleStopwatch() { if (swRunning) { clearInterval(swInterval); swRunning = false; document.getElementById("swStartBtn").textContent = "▶ Resume"; } else { const st = Date.now() - swElapsed; swInterval = setInterval(function(){ swElapsed = Date.now() - st; document.getElementById("stopwatchDisplay").textContent = formatSW(swElapsed); }, 100); swRunning = true; document.getElementById("swStartBtn").textContent = "⏸ Pause"; } }
 var swTimer = null, swRunning = false, swElapsed = 0, swStart = 0, lapCounts = {}, lastLapTimes = {}, lapTimeHistory = {};
 function toggleStopwatch() {
   const btn = document.getElementById("swStartBtn");
