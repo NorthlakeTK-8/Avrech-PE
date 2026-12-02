@@ -201,7 +201,19 @@
         </div>
       </h2>
       <div class="stopwatch-display" id="stopwatchDisplay">00:00.0</div>
-      <div class="timer-controls"><button class="btn btn-green" id="swStartBtn" onclick="toggleStopwatch()">▶ Start</button><button class="btn btn-amber" onclick="resetStopwatch()">↺ Reset</button><button class="btn btn-primary" onclick="saveTimerPRs()">💾 Save PRs</button></div>
+            <div class="timer-controls">
+        <button class="btn btn-green" id="swStartBtn" onclick="toggleStopwatch()">▶ Start</button>
+        <button class="btn btn-sky" style="font-weight:800;border:2px solid var(--jets-navy);" onclick="stampChuteTime()">⏱ Stamp Finish</button>
+        <button class="btn btn-amber" onclick="resetStopwatch()">↺ Reset</button>
+        <button class="btn btn-primary" onclick="saveTimerPRs()">💾 Save PRs</button>
+      </div>
+      <div id="chuteBar" style="display:none;background:var(--jets-sky-light);border:2px solid var(--jets-blue);border-radius:10px;padding:10px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:0.82rem;color:var(--jets-navy);">🏁 Finish Chute Queue (Tap a time, then tap the runner's card):</strong>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:0.7rem;" onclick="clearChuteQueue()">Clear Queue</button>
+        </div>
+        <div id="chuteQueueList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
       <div class="runner-grid" id="runnerGrid"></div>
     </div>
   </div>
