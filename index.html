@@ -757,14 +757,13 @@ function exportAeriesScoresCSV() { const p = state.activePeriod; let csv = "Stud
 
 let swInterval = null, swElapsed = 0, swRunning = false, lapCounts = {}, lastLapTimes = {};
 function toggleStopwatch() { if (swRunning) { clearInterval(swInterval); swRunning = false; document.getElementById("swStartBtn").textContent = "▶ Resume"; } else { const st = Date.now() - swElapsed; swInterval = setInterval(function(){ swElapsed = Date.now() - st; document.getElementById("stopwatchDisplay").textContent = formatSW(swElapsed); }, 100); swRunning = true; document.getElementById("swStartBtn").textContent = "⏸ Pause"; } }
+var lapTimeHistory = {};
 function resetStopwatch() { clearInterval(swTimer); swRunning = false; swElapsed = 0; lapCounts = {}; lastLapTimes = {}; lapTimeHistory = {}; document.getElementById("stopwatchDisplay").textContent = "00:00.0"; document.getElementById("swStartBtn").textContent = "▶ Start"; renderRunnerGrid(); }
 function formatSW(ms) { const s = ms/1000; return String(Math.floor(s/60)).padStart(2,"0") + ":" + (s%60).toFixed(1).padStart(4,"0"); }
 function getTargetLaps() {
   const sel = document.getElementById("targetLapsSelect");
   return sel ? Number(sel.value) : 0;
 }
-
-let lapTimeHistory = {};
 
 function recordRunnerLap(sid) {
   const target = getTargetLaps();
