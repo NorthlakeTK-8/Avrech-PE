@@ -345,6 +345,25 @@
     </div>
   </div>
 </div>
+<div class="modal-backdrop" id="manualTimeModal">
+  <div class="modal">
+    <h3 id="manualTimeTitle">Enter Finish Time</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="form-group">
+        <label>Minutes:</label>
+        <input type="number" id="manualMinInput" min="0" max="59" placeholder="e.g., 7">
+      </div>
+      <div class="form-group">
+        <label>Seconds:</label>
+        <input type="number" id="manualSecInput" min="0" max="59" step="0.1" placeholder="e.g., 24">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="closeModal('manualTimeModal')">Cancel</button>
+      <button type="button" class="btn btn-green" onclick="saveManualRunnerTime()">Save Finish Time</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const DEFAULT_ROSTERS = {
@@ -901,6 +920,47 @@ function undoRunnerLap(sid) {
   renderRunnerGrid();
 }
 
+var manualTimeStudentId = null;
+
+function openManualTimeModal(sid) {
+  const p = state.activePeriod;
+  const st = state.rosters[p].students.find(function(x) { return x.id === sid; });
+  if (!st) return;
+  manualTimeStudentId = sid;
+  document.getElementById("manualTimeTitle").textContent = "Finish Time: #" + st.num + " " + st.name;
+
+  // Pre-fill if they already have a recorded time
+  const existing = lastLapTimes[sid] || "";
+  if (existing.includes(":")) {
+    const parts = existing.split(":");
+    document.getElementById("manualMinInput").value = parseInt(parts[0], 10) || 0;
+    document.getElementById("manualSecInput").value = parseFloat(parts[1]) || 0;
+  } else {
+    document.getElementById("manualMinInput").value = "";
+    document.getElementById("manualSecInput").value = "";
+  }
+  document.getElementById("manualTimeModal").classList.add("open");
+  setTimeout(function() { document.getElementById("manualMinInput").focus(); }, 50);
+}
+
+function saveManualRunnerTime() {
+  if (!manualTimeStudentId) return;
+  const mins = Math.max(0, parseInt(document.getElementById("manualMinInput").value, 10) || 0);
+  const secs = Math.max(0, parseFloat(document.getElementById("manualSecInput").value) || 0);
+  const formatted = String(mins).padStart(2, "0") + ":" + secs.toFixed(1).padStart(4, "0");
+
+  const target = getTargetLaps();
+  const finalLapNum = target > 0 ? target : ((lapCounts[manualTimeStudentId] || 0) + 1);
+  if (!lapTimeHistory[manualTimeStudentId]) lapTimeHistory[manualTimeStudentId] = [];
+  lapTimeHistory[manualTimeStudentId].push(formatted);
+  lapCounts[manualTimeStudentId] = finalLapNum;
+  lastLapTimes[manualTimeStudentId] = formatted;
+
+  manualTimeStudentId = null;
+  closeModal("manualTimeModal");
+  renderRunnerGrid();
+}
+
 function renderRunnerGrid() {
   const p = state.activePeriod;
   const target = getTargetLaps();
@@ -933,8 +993,9 @@ function renderRunnerGrid() {
       '</div>' +
       '<div class="runner-pr-row">' +
         '<span>PR: <strong>' + (pr.mile||"--") + '</strong> / <strong>' + (pr.pacer||0) + 'p</strong></span>' +
-        '<div style="display:flex;gap:4px;">' +
+        '<div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;">' +
           undoBtnHtml +
+          '<button type="button" class="pr-edit-btn" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;" onclick="openManualTimeModal(\'' + s.id + '\')">⏱ Time</button>' +
           '<button type="button" class="pr-edit-btn" onclick="openPrEditModal(\'' + s.id + '\')">✎ PR</button>' +
         '</div>' +
       '</div>' +
