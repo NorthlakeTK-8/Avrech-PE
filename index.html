@@ -722,6 +722,22 @@ function saveStudentWeeklyNote(sid) {
   }
 }
 
+function undoDeduction(sid, idx) {
+  const rec = getStudentWeekRecord(state.activePeriod, sid);
+  rec.deductions.splice(idx, 1);
+  saveState();
+  renderPointsList();
+  openSynopsis(sid);
+}
+
+function undoMinga(sid, idx) {
+  const rec = getStudentWeekRecord(state.activePeriod, sid);
+  rec.minga.splice(idx, 1);
+  saveState();
+  renderPointsList();
+  openSynopsis(sid);
+}
+
 function openSynopsis(sid) {
   const p = state.activePeriod, st = state.rosters[p].students.find(function(x){return x.id===sid;}), rec = getStudentWeekRecord(p, sid), sc = getStudentWeeklyScore(p, sid);
   document.getElementById("synopsisTitle").textContent = "#" + st.num + " " + st.name + " • Weekly Synopsis";
@@ -741,8 +757,8 @@ function openSynopsis(sid) {
     '<textarea id="synopsisNotesInput" rows="3" placeholder="Add injury notes, parent contact, excused pass details, effort notes..." style="width:100%;font-size:0.84rem;margin-bottom:6px;">' + (rec.notes || "") + '</textarea>' +
     '<button type="button" class="btn btn-primary btn-sm" onclick="saveStudentWeeklyNote(\'' + sid + '\')">💾 Save Note</button>' +
   '</div>';
-  html += '<p><strong>Point Deductions (' + rec.deductions.length + '):</strong></p>' + (rec.deductions.map(function(d){ return '<div style="padding:4px 0;border-bottom:1px solid var(--border);">-'+d.pts+' pts ('+d.reason+') — '+d.notes+' <span style="color:var(--muted);">['+d.date+']</span></div>'; }).join("") || '<p style="color:var(--muted);">None this week.</p>');
-  html += '<p style="margin-top:10px;"><strong>Minga Log (' + rec.minga.length + '):</strong></p>' + (rec.minga.map(function(m){ return '<div style="padding:4px 0;border-bottom:1px solid var(--border);">'+(m.type==='pos'?'✔ Positive':'🚩 Flag')+' — '+m.notes+' <span style="color:var(--muted);">['+m.date+']</span></div>'; }).join("") || '<p style="color:var(--muted);">None this week.</p>');
+  html += '<p><strong>Point Deductions (' + rec.deductions.length + '):</strong></p>' + (rec.deductions.map(function(d, idx){ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--border);"><span>-'+d.pts+' pts ('+d.reason+') — '+d.notes+' <span style="color:var(--muted);">['+d.date+']</span></span><button type="button" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:0.7rem;" onclick="undoDeduction(\'' + sid + '\',' + idx + ')">Undo</button></div>'; }).join("") || '<p style="color:var(--muted);">None this week.</p>');
+  html += '<p style="margin-top:10px;"><strong>Minga Log (' + rec.minga.length + '):</strong></p>' + (rec.minga.map(function(m, idx){ return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--border);"><span>'+(m.type==='pos'?'✔ Positive':'🚩 Flag')+' — '+m.notes+' <span style="color:var(--muted);">['+m.date+']</span></span><button type="button" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:0.7rem;" onclick="undoMinga(\'' + sid + '\',' + idx + ')">Undo</button></div>'; }).join("") || '<p style="color:var(--muted);">None this week.</p>');
   document.getElementById("synopsisBody").innerHTML = html;
   document.getElementById("synopsisModal").classList.add("open");
 }
