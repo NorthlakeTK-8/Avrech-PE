@@ -1268,18 +1268,73 @@ function exportArchiveCSV() {
 function exportFullBackup() { downloadFile(JSON.stringify(state, null, 2), "Northlake_PE_Backup_" + new Date().toISOString().slice(0,10) + ".json", "application/json"); }
 function importFullBackup(e) { const f = e.target.files.item(0); if (!f) return; const r = new FileReader(); r.onload = function(ev){ try { state = JSON.parse(ev.target.result); saveState(); applyLogo(); refreshAll(); alert("Restored!"); } catch(err){ alert("Invalid file."); } }; r.readAsText(f); }
 function handleAeriesCSV(e) {
-  const f = e.target.files.item(0); if (!f) return; const r = new FileReader();
-  r.onload = function(ev) {
-    let curP = null;
-    ev.target.result.split(/\r?\n/).forEach(function(line) {
-      const pm = line.match(/^Per(\d)\s+([^,]+),,,,,([^,]+)/);
-      if (pm) { curP = pm.at(1); if (!state.rosters[curP]) state.rosters[curP] = { name:"Period "+curP, course:pm.at(3), time:pm.at(2), students:[] }; else state.rosters[curP].students = []; }
-      const sm = line.match(/^(\d{2}),(\d{6,}),,,"([^"]+)",,,,,,(\d+)/);
-      if (sm && curP) state.rosters[curP].students.push({ num:sm.at(1), id:sm.at(2), name:sm.at(3).replace(/^\*/,""), gr:sm.at(4) });
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const lines = ev.target.result.split(/\r?\n/);
+    let targetPeriod = null;
+    const parsedByPeriod = {};
+    let totalImported = 0;
+
+    lines.forEach(function(rawLine) {
+      if (!rawLine.trim()) return;
+      const cols = [];
+      let cur = "", inQuotes = false;
+      for (let i = 0; i < rawLine.length; i++) {
+        const ch = rawLine[i];
+        if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === ',' && !inQuotes) { cols.push(cur.trim()); cur = ""; }
+        else { cur += ch; }
+      }
+      cols.push(cur.trim());
+
+      // Detect Aeries section header like "Per2 9:07AM-10:05AM"
+      const perMatch = (cols[0] || "").match(/^Per\s*([2-6])\b/i);
+      if (perMatch) {
+        targetPeriod = perMatch[1];
+        if (!parsedByPeriod[targetPeriod]) parsedByPeriod[targetPeriod] = [];
+        return;
+      }
+
+      // Detect student row: col[0] = roster #, col[1] = 9-digit Student ID, col[4] = Student Name, col[7] = Grade
+      const numMatch = (cols[0] || "").match(/^\d{1,2}$/);
+      const idVal = (cols[1] || "").trim();
+      const rawName = (cols[4] || "").trim();
+      const gradeVal = (cols[7] || "").trim();
+
+      if (targetPeriod && numMatch && /^\d{6,}$/.test(idVal) && rawName) {
+        parsedByPeriod[targetPeriod].push({
+          num: cols[0].padStart(2, "0"),
+          id: idVal,
+          name: rawName,
+          gr: gradeVal
+        });
+        totalImported++;
+      }
     });
-    saveState(); refreshAll(); alert("Aeries CSV updated!");
+
+    const updatedPeriods = Object.keys(parsedByPeriod).filter(function(p) { return parsedByPeriod[p].length > 0; });
+    if (!updatedPeriods.length) {
+      alert("Could not find student rows in that CSV.");
+      e.target.value = "";
+      return;
+    }
+
+    const summary = updatedPeriods.map(function(p) { return "Period " + p + " (" + parsedByPeriod[p].length + ")"; }).join(", ");
+    if (confirm("Import " + totalImported + " students across: " + summary + "?")) {
+      updatedPeriods.forEach(function(p) {
+        if (state.rosters[p]) {
+          state.rosters[p].students = parsedByPeriod[p];
+        }
+      });
+      saveState();
+      refreshAll();
+      alert("Rosters updated successfully for " + summary + "!");
+    }
+    e.target.value = "";
   };
-  r.readAsText(f);
+  reader.readAsText(file);
 }
 function downloadFile(content, filename, mime) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([content], {type:mime})); a.download = filename; a.click(); }
 function refreshAll() { renderHome(); renderPointsList(); renderRunnerGrid(); renderFitness(); renderRubricGrading(); renderLockers(); renderArchive(); renderSnapshots(); }
