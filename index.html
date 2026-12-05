@@ -152,7 +152,12 @@
     <div class="card"><h2>Select Class Period</h2><div class="period-grid" id="periodGrid"></div></div>
 
     <div class="card">
-      <h2>Weekly & Daily Backup Protection</h2>
+         <h2>Weekly & Daily Backup Protection</h2>
+      <div id="fridayArchiveReminder" style="display:none;background:#fef3c7;border:1.5px solid var(--amber);color:#92400e;border-radius:8px;padding:8px 10px;font-size:0.8rem;font-weight:700;margin-bottom:10px;">
+        📅 It's Friday! Don't forget to copy grades to Aeries and click <strong>📦 Archive Week</strong> before Monday.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button class="btn btn-primary btn-sm" onclick="exportBackupJSON()">⬇ Download Backup (.json)</button><button class="btn btn-outline btn-sm" onclick="document.getElementById('restoreJsonInput').click()">⬆ Restore Backup</button><input type="file" id="restoreJsonInput" accept=".json" style="display:none;" onchange="importBackupJSON(event)"><button class="btn btn-amber btn-sm" onclick="openArchiveWeekModal()">📦 Archive Week</button></div>
+   <h2>Weekly & Daily Backup Protection</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
         <button class="btn btn-primary btn-sm" onclick="exportFullBackup()">⬇ Download Backup (.json)</button>
         <label class="btn btn-outline btn-sm" style="cursor:pointer;">⬆ Restore Backup<input type="file" accept=".json" style="display:none;" onchange="importFullBackup(event)"></label>
@@ -262,8 +267,8 @@
       </div>
       <div id="lockerList" class="locker-grid"></div>
     </div>
-    <div class="card">
-      <h2>Weekly & Trimester Archive Search</h2>
+       <div class="card">
+      <h2><span>Weekly & Trimester Archive Search</span><button type="button" class="btn btn-primary btn-sm" onclick="exportArchiveCSV()">⬇ Export CSV</button></h2>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;"><select id="archiveTriFilter" onchange="renderArchive()"><option value="ALL">All Trimesters</option><option value="T1">Trimester 1</option><option value="T2">Trimester 2</option><option value="T3">Trimester 3</option></select><input type="text" id="archiveSearch" placeholder="Filter student, week, date..." oninput="renderArchive()"></div>
       <div id="archiveList"></div>
     </div>
@@ -563,9 +568,16 @@ function renderHome() {
   }).join("");
 
   document.getElementById("periodGrid").innerHTML = cardsHtml;
-  document.querySelectorAll(".sync-period-grid").forEach(function(grid) {
+   document.querySelectorAll(".sync-period-grid").forEach(function(grid) {
     grid.innerHTML = cardsHtml;
   });
+  const rem = document.getElementById("fridayArchiveReminder");
+  if (rem) {
+    const isFri = new Date().getDay() === 5;
+    const todayStr = new Date().toLocaleDateString("en-US");
+    const alreadyArchivedToday = (state.archive || []).some(function(a) { return a.date === todayStr; });
+    rem.style.display = (isFri && !alreadyArchivedToday) ? "block" : "none";
+  }
 }
 
 const CANNED_FLAGS = {
@@ -1170,13 +1182,16 @@ function renderLockers() {
 function openArchiveWeekModal() { document.getElementById("archiveWeekLabel").value = "Week of " + new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}); document.getElementById("archiveModal").classList.add("open"); }
 function confirmArchiveWeek() {
   const lbl = document.getElementById("archiveWeekLabel").value.trim() || "Archived Week", tri = document.getElementById("archiveTrimester").value, dt = new Date().toLocaleDateString("en-US"), recs = [];
+  if (!Array.isArray(state.archive)) state.archive = [];
+  const alreadyToday = state.archive.some(function(a) { return a.date === dt; });
+  if (alreadyToday && !confirm("You already archived a week today (" + dt + "). Are you sure you want to archive another entry?")) return;
+
   Object.keys(state.rosters).filter(function(p){ return state.rosters[p] && state.rosters[p].students; }).forEach(function(p){
     state.rosters[p].students.forEach(function(s){
       const r = getStudentWeekRecord(p, s.id), sc = getStudentWeeklyScore(p, s.id);
       if (r.deductions.length || r.minga.length || (r.notes && r.notes.trim()) || sc < 50) recs.push({period:p,student:s.name,id:s.id,score:sc,deductions:r.deductions,minga:r.minga,notes:r.notes||""});
     });
   });
-  if (!Array.isArray(state.archive)) state.archive = [];
   state.archive.unshift({ label:lbl, trimester:tri, date:dt, records:recs });
   state.weeklyData = {};
   saveState();
@@ -1184,15 +1199,69 @@ function confirmArchiveWeek() {
   refreshAll();
   alert("Week archived & reset to 50/50!");
 }
+
+function deleteArchiveEntry(origIdx) {
+  const entry = (state.archive || [])[origIdx];
+  if (!entry) return;
+  if (!confirm("Delete archived week \"" + entry.label + "\" (" + entry.date + ")?")) return;
+  state.archive.splice(origIdx, 1);
+  saveState();
+  refreshAll();
+}
+
 function renderArchive() {
   const tri = document.getElementById("archiveTriFilter").value, q = document.getElementById("archiveSearch").value.toLowerCase();
-  const filt = (state.archive || []).filter(function(a){ const recs = a.records || []; return (tri==="ALL"||a.trimester===tri) && (a.label.toLowerCase().includes(q)||a.date.includes(q)||recs.some(function(r){return r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q);})); });
+  const filt = (state.archive || [])
+    .map(function(a, idx) { return Object.assign({}, a, { origIdx: idx }); })
+    .filter(function(a){ const recs = a.records || []; return (tri==="ALL"||a.trimester===tri) && (a.label.toLowerCase().includes(q)||a.date.includes(q)||recs.some(function(r){return r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q);})); });
+
   document.getElementById("archiveList").innerHTML = filt.map(function(a){
     const recs = a.records || [];
     const rHtml = recs.filter(function(r){return !q||r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q)||a.label.toLowerCase().includes(q);}).map(function(r){ return '<div style="padding:4px 0;border-top:1px dashed var(--jets-silver);"><b>Pr.' + r.period + ' ' + r.student + '</b> (' + r.score + '/50): ' + (r.deductions||[]).map(function(d){return '[-'+d.pts+' '+d.reason+': '+d.notes+']';}).join(" ") + ' ' + (r.minga||[]).map(function(m){return '[Minga '+(m.type==='pos'?'✔':'🚩')+': '+m.notes+']';}).join(" ") + (r.notes ? ' <span style="color:var(--jets-navy);font-weight:700;">[Note: ' + r.notes + ']</span>' : '') + '</div>'; }).join("") || "All students earned 50/50.";
-    return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--jets-sky-light);"><strong>' + a.label + '</strong> • <span style="color:var(--jets-blue);font-weight:700;">' + a.trimester + '</span> (' + a.date + ')<div style="font-size:0.78rem;margin-top:6px;">' + rHtml + '</div></div>';
+    return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--jets-sky-light);">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+        '<div><strong>' + a.label + '</strong> • <span style="color:var(--jets-blue);font-weight:700;">' + a.trimester + '</span> (' + a.date + ')</div>' +
+        '<button type="button" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:0.7rem;" title="Delete Archive" onclick="deleteArchiveEntry(' + a.origIdx + ')">✕</button>' +
+      '</div>' +
+      '<div style="font-size:0.78rem;margin-top:6px;">' + rHtml + '</div>' +
+    '</div>';
   }).join("") || '<p style="font-size:0.8rem;color:var(--muted);">No archived weeks matching filter.</p>';
 }
+
+function exportArchiveCSV() {
+  const tri = document.getElementById("archiveTriFilter").value;
+  const q = document.getElementById("archiveSearch").value.toLowerCase();
+  const filt = (state.archive || []).filter(function(a) {
+    const recs = a.records || [];
+    return (tri === "ALL" || a.trimester === tri) && (a.label.toLowerCase().includes(q) || a.date.includes(q) || recs.some(function(r) { return r.student.toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q); }));
+  });
+  if (!filt.length) { alert("No archived weeks matching current filter to export."); return; }
+
+  const rows = [["Trimester", "Week Label", "Archive Date", "Period", "Student ID", "Student Name", "Weekly Score (/50)", "Deductions", "Minga Log", "Teacher Notes"]];
+  filt.forEach(function(a) {
+    const recs = a.records || [];
+    if (!recs.length) {
+      rows.push([a.trimester, a.label, a.date, "ALL", "", "All students earned 50/50", 50, "", "", ""]);
+    } else {
+      recs.forEach(function(r) {
+        if (q && !r.student.toLowerCase().includes(q) && !(r.notes || "").toLowerCase().includes(q) && !a.label.toLowerCase().includes(q)) return;
+        const deds = (r.deductions || []).map(function(d) { return "-" + d.pts + " " + d.reason + (d.notes ? " (" + d.notes + ")" : ""); }).join("; ");
+        const mingas = (r.minga || []).map(function(m) { return (m.type === "pos" ? "Positive" : "Flag") + (m.notes ? ": " + m.notes : ""); }).join("; ");
+        rows.push([a.trimester, a.label, a.date, "Pr." + r.period, r.id, r.student, r.score, deds, mingas, r.notes || ""]);
+      });
+    }
+  });
+
+  const csv = rows.map(function(r) {
+    return r.map(function(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
+  }).join("\n");
+
+  const a = document.createElement("a");
+  a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+  a.download = "Northlake_PE_Archive_" + tri + "_" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.click();
+}
+
 function exportFullBackup() { downloadFile(JSON.stringify(state, null, 2), "Northlake_PE_Backup_" + new Date().toISOString().slice(0,10) + ".json", "application/json"); }
 function importFullBackup(e) { const f = e.target.files.item(0); if (!f) return; const r = new FileReader(); r.onload = function(ev){ try { state = JSON.parse(ev.target.result); saveState(); applyLogo(); refreshAll(); alert("Restored!"); } catch(err){ alert("Invalid file."); } }; r.readAsText(f); }
 function handleAeriesCSV(e) {
