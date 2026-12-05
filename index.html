@@ -1051,9 +1051,18 @@ function resetBothStudentPRs() {
 }
 
 function saveTimerPRs() {
-  const mode = document.getElementById("timerModeSelect").value; let up = 0;
-  Object.keys(lapCounts).forEach(function(sid) { if (!state.prs[sid]) state.prs[sid] = { mile:"", pacer:0 }; if (mode==="mile" && lastLapTimes[sid]) { state.prs[sid].mile = lastLapTimes[sid]; up++; } else if (mode==="pacer" && lapCounts[sid] > (state.prs[sid].pacer||0)) { state.prs[sid].pacer = lapCounts[sid]; up++; } });
-  saveState(); renderRunnerGrid(); alert("Saved " + up + " PRs!");
+  const p = state.activePeriod, mode = document.getElementById("timerModeSelect").value;
+  let updated = 0;
+  state.rosters[p].students.forEach(function(s) {
+    if (!state.prs[s.id]) state.prs[s.id] = {};
+    if (mode === "mile" && (lapCounts[s.id]||0) >= 4 && lastLapTimes[s.id]) {
+      const cur = state.prs[s.id].mile;
+      if (!cur || lastLapTimes[s.id] < cur) { state.prs[s.id].mile = lastLapTimes[s.id]; updated++; }
+    } else if (mode === "pacer" && (lapCounts[s.id]||0) > 0) {
+      if (lapCounts[s.id] > (state.prs[s.id].pacer||0)) { state.prs[s.id].pacer = lapCounts[s.id]; updated++; }
+    }
+  });
+  syncAllNorthlakeAutoRubrics(); saveState(); renderRunnerGrid(); renderRubricGrading(); alert("Saved " + updated + " new PRs!");
 }
 function pickRandomStudent() { const p = state.activePeriod, today = getTodayWeekdayMF(), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}); if (!pres.length) return; const pick = pres.at(Math.floor(Math.random()*pres.length)); document.getElementById("rngNumber").textContent = "#" + pick.num; document.getElementById("rngStudent").textContent = pick.name; }
 function generateTeams() {
@@ -1245,26 +1254,45 @@ function syncAllNorthlakeAutoRubrics() {
         else if (meta.autoType === "pacer") rawVal = pr.pacer;
         else rawVal = fit[meta.autoType];
 
-        const pts = calcNorthlakeAutoScore(meta.autoType, rawVal, gr);
+                const pts = calcNorthlakeAutoScore(meta.autoType, rawVal, gr);
         if (pts !== null) {
-          const pct = Math.round((pts / meta.max) * 100);
-          const lbl = pct >= 90 ? "Exceeds" : (pct >= 80 ? "Meets" : (pct >= 70 ? "Approaching" : "Beginning"));
-          assign.scores[s.id] = { pts: pts, label: lbl + " (" + rawVal + ")" };
+          assign.scores[s.id] = pts;
+        } else {
+          delete assign.scores[s.id];
         }
       });
     });
   });
 }
-function updateFitness(sid, fld, val) { if (!state.fitness[sid]) state.fitness[sid] = { pushups:"", curlups:"", trunk:"", sitreach:"" }; state.fitness[sid][fld] = val; saveState(); }
+function updateFitness(sid, fld, val) { if (!state.fitness[sid]) state.fitness[sid] = { pushups:"", curlups:"", trunk:"", sitreach:"" }; state.fitness[sid][fld] = val; syncAllNorthlakeAutoRubrics(); saveState(); renderRubricGrading(); }
 function exportFitnessCSV() { const p = state.activePeriod; let csv = "Student ID,Name,Pushups,Curlups,Trunk Lift,Sit & Reach,Mile PR,PACER PR\n"; state.rosters[p].students.forEach(function(s){ const f = state.fitness[s.id]||{}, pr = state.prs[s.id]||{}; csv += s.id+',"'+s.name+'",'+(f.pushups||"")+','+(f.curlups||"")+','+(f.trunk||"")+','+(f.sitreach||"")+','+(pr.mile||"")+','+(pr.pacer||"")+'\n'; }); downloadFile(csv, "Fitness_Per"+p+".csv", "text/csv"); }
 
 function openNewAssignmentModal() { document.getElementById("assignmentModal").classList.add("open"); }
 function createAssignment() { const n = document.getElementById("newAssignName").value.trim(), m = Number(document.getElementById("newAssignMax").value)||20; if (!n) return; state.assignments.push({ id:"a"+Date.now(), name:n, max:m, scores:{} }); saveState(); closeModal("assignmentModal"); renderRubricGrading(); }
 function renderRubricGrading() {
-  const sel = document.getElementById("assignmentSelect"), cur = sel.value || state.assignments.at(0).id;
+  syncAllNorthlakeAutoRubrics();
+  const sel = document.getElementById("assignmentSelect"), cur = sel.value || (state.assignments.at(0) && state.assignments.at(0).id);
   sel.innerHTML = state.assignments.map(function(a){ return '<option value="' + a.id + '" ' + (a.id===cur?'selected':'') + '>' + a.name + ' (' + a.max + ' pts)</option>'; }).join("");
   const assign = state.assignments.find(function(a){return a.id===sel.value;}) || state.assignments.at(0), p = state.activePeriod;
   if (!assign.scores) assign.scores = {};
+
+  if (assign.autoType) {
+    document.getElementById("rubricGradingList").innerHTML = state.rosters[p].students.map(function(s) {
+      const gr = getStudentGradeNum(p, s);
+      const fit = (state.fitness && state.fitness[s.id]) || {};
+      const pr = (state.prs && state.prs[s.id]) || {};
+      let rawVal = assign.autoType === "mile" ? pr.mile : (assign.autoType === "pacer" ? pr.pacer : fit[assign.autoType]);
+      const sc = assign.scores[s.id];
+      const rawBadge = (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "")
+        ? '<span style="color:var(--jets-blue);font-weight:700;font-size:0.78rem;margin-left:6px;">[' + gr + 'th Gr • Result: ' + rawVal + ']</span>'
+        : '<span style="color:var(--muted);font-size:0.75rem;margin-left:6px;">[' + gr + 'th Gr • No score yet]</span>';
+      const pillHtml = (sc !== undefined && sc !== null)
+        ? '<div class="score-pill" style="background:var(--green);color:#fff;">' + sc + '/' + assign.max + '</div>'
+        : '<div class="score-pill" style="background:var(--jets-sky-light);color:var(--muted);">--/' + assign.max + '</div>';
+      return '<div class="student-row"><div class="s-info"><strong>#' + s.num + ' ' + s.name + '</strong>' + rawBadge + '</div><div class="s-actions">' + pillHtml + '</div></div>';
+    }).join("");
+    return;
+  }
   const tiers = [{label:"Exceeds",mult:1},{label:"Meets",mult:0.85},{label:"Approaching",mult:0.70},{label:"Beginning",mult:0.55}];
   document.getElementById("rubricGradingList").innerHTML = state.rosters[p].students.map(function(s) {
     const sc = assign.scores[s.id];
