@@ -1037,6 +1037,31 @@ function saveEditedStudentPR() {
   if (!prEditTargetStudent) return;
   const mileVal = document.getElementById("editMilePrInput").value.trim();
   const pacerVal = Math.max(0, parseInt(document.getElementById("editPacerPrInput").value, 10) || 0);
+  if (!state.prs[prEditTargetStudent]) state.prs[prEditTargetStudent] = { mile: "", pacer: 0 };
+
+  const existingMile = state.prs[prEditTargetStudent].mile;
+  const existingPacer = Number(state.prs[prEditTargetStudent].pacer || 0);
+
+  if (mileVal) {
+    const newSec = parseMileSeconds(mileVal);
+    const oldSec = parseMileSeconds(existingMile);
+    if (newSec === null || newSec <= 0) {
+      alert("Please enter a valid Mile time in MM:SS format (e.g., 07:45).");
+      return;
+    }
+    if (oldSec !== null && newSec >= oldSec && mileVal !== existingMile) {
+      if (!confirm("PR Fail-Safe: New Mile time (" + mileVal + ") is not faster than current PR (" + existingMile + "). Override current Mile PR anyway?")) {
+        return;
+      }
+    }
+  }
+
+  if (pacerVal > 0 && existingPacer > 0 && pacerVal <= existingPacer && pacerVal !== existingPacer) {
+    if (!confirm("PR Fail-Safe: New PACER count (" + pacerVal + " laps) is not higher than current PR (" + existingPacer + " laps). Override current PACER PR anyway?")) {
+      return;
+    }
+  }
+
   state.prs[prEditTargetStudent] = { mile: mileVal, pacer: pacerVal };
   saveState();
   closeModal("prEditModal");
