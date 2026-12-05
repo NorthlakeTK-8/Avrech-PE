@@ -65,7 +65,7 @@
   .score-pill { font-weight: 800; font-size: 0.85rem; padding: 4px 8px; border-radius: 6px; background: #dcfce7; color: #166534; min-width: 54px; text-align: center; }
   .score-pill.low { background: #fee2e2; color: #991b1b; }
   .stopwatch-display { font-size: clamp(4.8rem, 21vw, 8.8rem); line-height: 1.05; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; color: var(--jets-navy); padding: 18px 8px; background: var(--jets-sky-light); border-radius: 14px; border: 3px solid var(--jets-sky); margin-bottom: 12px; }
-  .timer-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .timer-controls { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
   @media (max-width: 600px) { .timer-controls { grid-template-columns: 1fr 1fr; } }
   .timer-controls .btn { padding: 14px; font-size: 1rem; }
   .runner-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -204,11 +204,12 @@
         </div>
       </h2>
       <div class="stopwatch-display" id="stopwatchDisplay">00:00.0</div>
-            <div class="timer-controls">
+                  <div class="timer-controls">
         <button class="btn btn-green" id="swStartBtn" onclick="toggleStopwatch()">▶ Start</button>
         <button class="btn btn-sky" style="font-weight:800;border:2px solid var(--jets-navy);" onclick="stampChuteTime()">⏱ Stamp Finish</button>
         <button class="btn btn-amber" onclick="resetStopwatch()">↺ Reset</button>
-        <button class="btn btn-primary" onclick="saveTimerPRs()">💾 Save PRs</button>
+        <button class="btn btn-outline" style="font-weight:800;border:2px solid var(--jets-navy);" onclick="saveTimerPRs()">🏆 Save PRs</button>
+        <button class="btn btn-primary" style="font-weight:800;" onclick="saveGradedRunScores()">📊 Save Graded Scores</button>
       </div>
       <div id="chuteBar" style="display:none;background:var(--jets-sky-light);border:2px solid var(--jets-blue);border-radius:10px;padding:10px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -1057,12 +1058,31 @@ function saveTimerPRs() {
     if (!state.prs[s.id]) state.prs[s.id] = {};
     if (mode === "mile" && (lapCounts[s.id]||0) >= 4 && lastLapTimes[s.id]) {
       const cur = state.prs[s.id].mile;
-      if (!cur || lastLapTimes[s.id] < cur) { state.prs[s.id].mile = lastLapTimes[s.id]; updated++; }
+      if (!cur || parseMileSeconds(lastLapTimes[s.id]) < parseMileSeconds(cur)) { state.prs[s.id].mile = lastLapTimes[s.id]; updated++; }
     } else if (mode === "pacer" && (lapCounts[s.id]||0) > 0) {
       if (lapCounts[s.id] > (state.prs[s.id].pacer||0)) { state.prs[s.id].pacer = lapCounts[s.id]; updated++; }
     }
   });
-  syncAllNorthlakeAutoRubrics(); saveState(); renderRunnerGrid(); renderRubricGrading(); alert("Saved " + updated + " new PRs!");
+  saveState(); renderRunnerGrid();
+  alert("Saved " + updated + " new season PRs!");
+}
+
+function saveGradedRunScores() {
+  const p = state.activePeriod, mode = document.getElementById("timerModeSelect").value;
+  if (!state.gradedRuns) state.gradedRuns = {};
+  let gradedCount = 0;
+  state.rosters[p].students.forEach(function(s) {
+    if (!state.gradedRuns[s.id]) state.gradedRuns[s.id] = {};
+    if (mode === "mile" && (lapCounts[s.id]||0) >= 4 && lastLapTimes[s.id]) {
+      state.gradedRuns[s.id].mile = lastLapTimes[s.id];
+      gradedCount++;
+    } else if (mode === "pacer" && (lapCounts[s.id]||0) > 0) {
+      state.gradedRuns[s.id].pacer = lapCounts[s.id];
+      gradedCount++;
+    }
+  });
+  syncAllNorthlakeAutoRubrics(); saveState(); renderRunnerGrid(); renderRubricGrading();
+  alert("Saved & graded " + gradedCount + " " + (mode === "mile" ? "Mile" : "PACER") + " scores! Check the Rubrics tab.");
 }
 function pickRandomStudent() { const p = state.activePeriod, today = getTodayWeekdayMF(), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}); if (!pres.length) return; const pick = pres.at(Math.floor(Math.random()*pres.length)); document.getElementById("rngNumber").textContent = "#" + pick.num; document.getElementById("rngStudent").textContent = pick.name; }
 function generateTeams() {
@@ -1247,11 +1267,11 @@ function syncAllNorthlakeAutoRubrics() {
     Object.keys(state.rosters || {}).filter(function(p) { return state.rosters[p] && state.rosters[p].students; }).forEach(function(p) {
       state.rosters[p].students.forEach(function(s) {
         const gr = getStudentGradeNum(p, s);
-        const fit = (state.fitness && state.fitness[s.id]) || {};
-        const pr = (state.prs && state.prs[s.id]) || {};
+               const fit = (state.fitness && state.fitness[s.id]) || {};
+        const grun = (state.gradedRuns && state.gradedRuns[s.id]) || {};
         let rawVal = null;
-        if (meta.autoType === "mile") rawVal = pr.mile;
-        else if (meta.autoType === "pacer") rawVal = pr.pacer;
+        if (meta.autoType === "mile") rawVal = grun.mile;
+        else if (meta.autoType === "pacer") rawVal = grun.pacer;
         else rawVal = fit[meta.autoType];
 
                 const pts = calcNorthlakeAutoScore(meta.autoType, rawVal, gr);
@@ -1279,9 +1299,9 @@ function renderRubricGrading() {
   if (assign.autoType) {
     document.getElementById("rubricGradingList").innerHTML = state.rosters[p].students.map(function(s) {
       const gr = getStudentGradeNum(p, s);
-      const fit = (state.fitness && state.fitness[s.id]) || {};
-      const pr = (state.prs && state.prs[s.id]) || {};
-      let rawVal = assign.autoType === "mile" ? pr.mile : (assign.autoType === "pacer" ? pr.pacer : fit[assign.autoType]);
+         const fit = (state.fitness && state.fitness[s.id]) || {};
+   const grun = (state.gradedRuns && state.gradedRuns[s.id]) || {};
+   let rawVal = assign.autoType === "mile" ? grun.mile : (assign.autoType === "pacer" ? grun.pacer : fit[assign.autoType]);
       const sc = assign.scores[s.id];
       const rawBadge = (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "")
         ? '<span style="color:var(--jets-blue);font-weight:700;font-size:0.78rem;margin-left:6px;">[' + gr + 'th Gr • Result: ' + rawVal + ']</span>'
