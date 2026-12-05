@@ -1314,25 +1314,43 @@ function exportFitnessCSV() { const p = state.activePeriod; let csv = "Student I
 
 function openNewAssignmentModal() { document.getElementById("assignmentModal").classList.add("open"); }
 function createAssignment() { const n = document.getElementById("newAssignName").value.trim(), m = Number(document.getElementById("newAssignMax").value)||20; if (!n) return; state.assignments.push({ id:"a"+Date.now(), name:n, max:m, scores:{} }); saveState(); closeModal("assignmentModal"); renderRubricGrading(); }
-function renderRubricGrading() {
+function clearAutoGradedScore(autoType, sid) {
+  if (!confirm("Clear this student's graded " + autoType.toUpperCase() + " score?")) return;
+  if (autoType === "mile" || autoType === "pacer") {
+    if (state.gradedRuns && state.gradedRuns[sid]) {
+      delete state.gradedRuns[sid][autoType];
+    }
+  } else {
+    if (state.fitness && state.fitness[sid]) {
+      state.fitness[sid][autoType] = "";
+    }
+  }
+  syncAllNorthlakeAutoRubrics();
+  saveState();
+  renderFitness();
+  renderRubricGrading();
+}
+  function renderRubricGrading() {
   syncAllNorthlakeAutoRubrics();
   const sel = document.getElementById("assignmentSelect"), cur = sel.value || (state.assignments.at(0) && state.assignments.at(0).id);
   sel.innerHTML = state.assignments.map(function(a){ return '<option value="' + a.id + '" ' + (a.id===cur?'selected':'') + '>' + a.name + ' (' + a.max + ' pts)</option>'; }).join("");
   const assign = state.assignments.find(function(a){return a.id===sel.value;}) || state.assignments.at(0), p = state.activePeriod;
   if (!assign.scores) assign.scores = {};
 
-  if (assign.autoType) {
+    if (assign.autoType) {
     document.getElementById("rubricGradingList").innerHTML = state.rosters[p].students.map(function(s) {
       const gr = getStudentGradeNum(p, s);
-         const fit = (state.fitness && state.fitness[s.id]) || {};
-   const grun = (state.gradedRuns && state.gradedRuns[s.id]) || {};
-   let rawVal = assign.autoType === "mile" ? grun.mile : (assign.autoType === "pacer" ? grun.pacer : fit[assign.autoType]);
+      const fit = (state.fitness && state.fitness[s.id]) || {};
+      const grun = (state.gradedRuns && state.gradedRuns[s.id]) || {};
+      let rawVal = assign.autoType === "mile" ? grun.mile : (assign.autoType === "pacer" ? grun.pacer : fit[assign.autoType]);
       const sc = assign.scores[s.id];
+      const hasScore = sc !== undefined && sc !== null;
       const rawBadge = (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "")
         ? '<span style="color:var(--jets-blue);font-weight:700;font-size:0.78rem;margin-left:6px;">[' + gr + 'th Gr • Result: ' + rawVal + ']</span>'
         : '<span style="color:var(--muted);font-size:0.75rem;margin-left:6px;">[' + gr + 'th Gr • No score yet]</span>';
-      const pillHtml = (sc !== undefined && sc !== null)
-        ? '<div class="score-pill" style="background:var(--green);color:#fff;">' + sc + '/' + assign.max + '</div>'
+      const pillHtml = hasScore
+        ? '<div class="score-pill" style="background:var(--green);color:#fff;">' + sc + '/' + assign.max + '</div>' +
+          '<button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;font-size:0.72rem;" title="Undo Graded Score" onclick="clearAutoGradedScore(\'' + assign.autoType + '\',\'' + s.id + '\')">Undo</button>'
         : '<div class="score-pill" style="background:var(--jets-sky-light);color:var(--muted);">--/' + assign.max + '</div>';
       return '<div class="student-row"><div class="s-info"><strong>#' + s.num + ' ' + s.name + '</strong>' + rawBadge + '</div><div class="s-actions">' + pillHtml + '</div></div>';
     }).join("");
