@@ -237,8 +237,9 @@
     </div>
   </div>
 
-  <div id="tab-rubrics" class="tab-pane">
+    <div id="tab-rubrics" class="tab-pane">
     <div class="card">
+      <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
       <h2><span>Assignments & Auto-Rubric</span><button class="btn btn-primary btn-sm" onclick="openNewAssignmentModal()">+ New Assignment</button></h2>
       <div style="display:flex;gap:8px;margin-bottom:10px;"><select id="assignmentSelect" onchange="renderRubricGrading()"></select><button class="btn btn-sky btn-sm" onclick="copyRubricScores()">📋 Copy Scores</button></div>
       <div id="rubricGradingList"></div>
