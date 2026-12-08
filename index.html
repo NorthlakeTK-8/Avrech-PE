@@ -249,15 +249,37 @@
 
   <div id="tab-lockers" class="tab-pane">
     <div class="card">
-      <h2><span>Locker Room Combinations</span><div style="display:flex;gap:4px;"><button class="btn btn-primary btn-sm" id="btnBoysLocker" onclick="switchLockerGender('Boys')">Boys</button><button class="btn btn-outline btn-sm" id="btnGirlsLocker" onclick="switchLockerGender('Girls')">Girls</button></div></h2>
-      <div style="display:grid;grid-template-columns:75px 1fr 78px 100px auto;gap:6px;margin-bottom:10px;">
+         <h2>
+        <span>Locker Room Combinations</span>
+        <div style="display:flex;gap:4px;">
+          <button class="btn btn-outline btn-sm" id="btnAllLocker" onclick="switchLockerGender('ALL')">All</button>
+          <button class="btn btn-primary btn-sm" id="btnBoysLocker" onclick="switchLockerGender('Boys')">Boys</button>
+          <button class="btn btn-outline btn-sm" id="btnGirlsLocker" onclick="switchLockerGender('Girls')">Girls</button>
+        </div>
+      </h2>
+      <div style="display:grid;grid-template-columns:70px 1fr 72px 72px 92px auto;gap:6px;margin-bottom:10px;">
         <input type="text" id="newLockerNum" placeholder="Locker #">
         <input type="text" id="newLockerStudent" placeholder="Student Name (Last, First)">
+        <select id="newLockerPeriod">
+          <option value="2">Pr. 2</option>
+          <option value="3">Pr. 3</option>
+          <option value="4">Pr. 4</option>
+          <option value="5">Pr. 5</option>
+          <option value="6">Pr. 6</option>
+        </select>
         <select id="newLockerGrade"><option value="7">7th Gr</option><option value="8">8th Gr</option></select>
         <input type="text" id="newLockerCombo" placeholder="Combo">
         <button class="btn btn-green btn-sm" onclick="addLocker()">Add</button>
       </div>
-      <div style="display:grid;grid-template-columns:130px 1fr;gap:6px;margin-bottom:10px;">
+      <div style="display:grid;grid-template-columns:115px 115px 1fr;gap:6px;margin-bottom:10px;">
+        <select id="lockerPeriodFilter" onchange="renderLockers()">
+          <option value="ALL">All Periods</option>
+          <option value="2">Period 2</option>
+          <option value="3">Period 3</option>
+          <option value="4">Period 4</option>
+          <option value="5">Period 5</option>
+          <option value="6">Period 6</option>
+        </select>
         <select id="lockerGradeFilter" onchange="renderLockers()">
           <option value="ALL">All Grades</option>
           <option value="7">7th Grade</option>
@@ -345,6 +367,7 @@
     <h3>Edit Locker Assignment</h3>
     <div class="form-group"><label>Locker #:</label><input type="text" id="editLockerNum"></div>
     <div class="form-group"><label>Student Name (Last, First):</label><input type="text" id="editLockerStudent" placeholder="Leave blank if unassigned"></div>
+    <div class="form-group"><label>Period:</label><select id="editLockerPeriod"><option value="2">Period 2</option><option value="3">Period 3</option><option value="4">Period 4</option><option value="5">Period 5</option><option value="6">Period 6</option></select></div>
     <div class="form-group"><label>Grade:</label><select id="editLockerGrade"><option value="7">7th Grade</option><option value="8">8th Grade</option></select></div>
     <div class="form-group"><label>Combination:</label><input type="text" id="editLockerCombo" placeholder="e.g., 12-24-06"></div>
     <div class="modal-footer">
@@ -1120,7 +1143,13 @@ function renderFitness() {
   const p = state.activePeriod;
   document.getElementById("fitnessList").innerHTML = state.rosters[p].students.map(function(s) {
     const f = state.fitness[s.id] || { pushups:"", curlups:"", trunk:"", sitreach:"" };
-    return '<div class="fitness-row"><div><strong>#' + s.num + '</strong> ' + s.name + '</div><input type="number" placeholder="0" value="' + f.pushups + '" onchange="updateFitness(\'' + s.id + '\',\'pushups\',this.value)"><input type="number" placeholder="0" value="' + f.curlups + '" onchange="updateFitness(\'' + s.id + '\',\'curlups\',this.value)"><input type="number" placeholder="0" value="' + f.trunk + '" onchange="updateFitness(\'' + s.id + '\',\'trunk\',this.value)"><input type="number" placeholder="0" value="' + f.sitreach + '" onchange="updateFitness(\'' + s.id + '\',\'sitreach\',this.value)"></div>';
+    return '<div class="fitness-row">' +
+      '<div style="font-weight:700;font-size:0.82rem;">#' + s.num + ' ' + s.name + '</div>' +
+      '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.pushups||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'pushups\',this.value)">' +
+      '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.curlups||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'curlups\',this.value)">' +
+      '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.trunk||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'trunk\',this.value)">' +
+      '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.sitreach||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'sitreach\',this.value)">' +
+    '</div>';
   }).join("");
 }
   // --- NORTHLAKE TK-8 FITNESSGRAM & MILE/PACER AUTO-GRADING ENGINE ---
@@ -1366,16 +1395,25 @@ function clearAutoGradedScore(autoType, sid) {
 function setRubricScore(aid, sid, pts) { state.assignments.find(function(a){return a.id===aid;}).scores[sid] = pts; saveState(); renderRubricGrading(); }
 function copyRubricScores() { const assign = state.assignments.find(function(a){return a.id===document.getElementById("assignmentSelect").value;}); navigator.clipboard.writeText(state.rosters[state.activePeriod].students.map(function(s){return assign.scores[s.id]!==undefined?assign.scores[s.id]:"";}).join("\n")); alert("Copied scores!"); }
 
-function switchLockerGender(g) { activeLockerGender = g; document.getElementById("btnBoysLocker").className = g==="Boys"?"btn btn-primary btn-sm":"btn btn-outline btn-sm"; document.getElementById("btnGirlsLocker").className = g==="Girls"?"btn btn-primary btn-sm":"btn btn-outline btn-sm"; renderLockers(); }
+function switchLockerGender(g) {
+  activeLockerGender = g;
+  document.getElementById("btnAllLocker").className = "btn btn-sm " + (g === "ALL" ? "btn-primary" : "btn-outline");
+  document.getElementById("btnBoysLocker").className = "btn btn-sm " + (g === "Boys" ? "btn-primary" : "btn-outline");
+  document.getElementById("btnGirlsLocker").className = "btn btn-sm " + (g === "Girls" ? "btn-primary" : "btn-outline");
+  renderLockers();
+}
+
 function addLocker() {
   const n = document.getElementById("newLockerNum").value.trim();
   const s = document.getElementById("newLockerStudent").value.trim();
+  const pr = document.getElementById("newLockerPeriod").value;
   const g = document.getElementById("newLockerGrade").value;
   const c = document.getElementById("newLockerCombo").value.trim();
   if (!n) return;
+  const targetRoom = activeLockerGender === "Girls" ? "Girls" : "Boys";
   if (!state.lockers) state.lockers = { Boys: [], Girls: [] };
-  if (!Array.isArray(state.lockers[activeLockerGender])) state.lockers[activeLockerGender] = [];
-  state.lockers[activeLockerGender].push({ num: n, student: s, grade: g, combo: c });
+  if (!Array.isArray(state.lockers[targetRoom])) state.lockers[targetRoom] = [];
+  state.lockers[targetRoom].push({ num: n, student: s, period: pr, grade: g, combo: c });
   document.getElementById("newLockerNum").value = "";
   document.getElementById("newLockerStudent").value = "";
   document.getElementById("newLockerCombo").value = "";
@@ -1383,14 +1421,16 @@ function addLocker() {
   renderLockers();
 }
 
-let editLockerIndex = null;
+let editLockerIndex = null, editLockerRoom = "Boys";
 
-function openEditLockerModal(origIdx) {
-  const l = state.lockers[activeLockerGender][origIdx];
+function openEditLockerModal(room, origIdx) {
+  const l = (state.lockers[room] || [])[origIdx];
   if (!l) return;
+  editLockerRoom = room;
   editLockerIndex = origIdx;
   document.getElementById("editLockerNum").value = l.num || "";
   document.getElementById("editLockerStudent").value = l.student || "";
+  document.getElementById("editLockerPeriod").value = l.period || "2";
   document.getElementById("editLockerGrade").value = l.grade || "7";
   document.getElementById("editLockerCombo").value = l.combo || "";
   document.getElementById("editLockerModal").classList.add("open");
@@ -1400,9 +1440,10 @@ function saveEditedLocker() {
   if (editLockerIndex === null) return;
   const n = document.getElementById("editLockerNum").value.trim();
   if (!n) return;
-  state.lockers[activeLockerGender][editLockerIndex] = {
+  state.lockers[editLockerRoom][editLockerIndex] = {
     num: n,
     student: document.getElementById("editLockerStudent").value.trim(),
+    period: document.getElementById("editLockerPeriod").value,
     grade: document.getElementById("editLockerGrade").value,
     combo: document.getElementById("editLockerCombo").value.trim()
   };
@@ -1412,24 +1453,33 @@ function saveEditedLocker() {
   renderLockers();
 }
 
-function deleteLocker(origIdx) {
-  if (!confirm("Delete Locker #" + (state.lockers[activeLockerGender][origIdx].num || "") + "?")) return;
-  state.lockers[activeLockerGender].splice(origIdx, 1);
+function deleteLocker(room, origIdx) {
+  if (!confirm("Delete Locker #" + ((state.lockers[room] || [])[origIdx].num || "") + "?")) return;
+  state.lockers[room].splice(origIdx, 1);
   saveState();
   renderLockers();
 }
 
 function renderLockers() {
   const q = document.getElementById("lockerSearch").value.toLowerCase();
+  const pFilt = document.getElementById("lockerPeriodFilter").value;
   const gFilt = document.getElementById("lockerGradeFilter").value;
-  const rawList = (state.lockers && Array.isArray(state.lockers[activeLockerGender])) ? state.lockers[activeLockerGender] : [];
+  const rooms = activeLockerGender === "ALL" ? ["Boys", "Girls"] : [activeLockerGender];
 
-  const filteredSorted = rawList
-    .map(function(l, idx) { return Object.assign({}, l, { origIdx: idx }); })
+  let combined = [];
+  rooms.forEach(function(rm) {
+    const list = (state.lockers && Array.isArray(state.lockers[rm])) ? state.lockers[rm] : [];
+    list.forEach(function(l, idx) {
+      combined.push(Object.assign({}, l, { room: rm, origIdx: idx }));
+    });
+  });
+
+  const filteredSorted = combined
     .filter(function(l) {
+      const matchesPeriod = (pFilt === "ALL") || (String(l.period || "") === pFilt);
       const matchesGrade = (gFilt === "ALL") || (String(l.grade || "") === gFilt);
       const matchesText = (l.num || "").toLowerCase().includes(q) || (l.student || "").toLowerCase().includes(q) || (l.combo || "").toLowerCase().includes(q);
-      return matchesGrade && matchesText;
+      return matchesPeriod && matchesGrade && matchesText;
     })
     .sort(function(a, b) {
       const nameA = (a.student || "").trim().toLowerCase();
@@ -1441,23 +1491,24 @@ function renderLockers() {
     });
 
   document.getElementById("lockerList").innerHTML = filteredSorted.map(function(l) {
-    const gradeLabel = l.grade ? (l.grade + "th Gr") : "No Grade";
+    const gradeLabel = l.grade ? (l.grade + "th Gr") : "No Gr";
+    const perLabel = l.period ? ("Pr." + l.period) : "No Pr";
+    const roomBadge = activeLockerGender === "ALL" ? (" • " + l.room) : "";
     return '<div class="locker-card">' +
       '<div class="locker-card-top">' +
         '<div>' +
           '<div class="locker-student">' + (l.student || "Unassigned") + '</div>' +
-          '<div class="locker-meta">Locker #' + l.num + ' • ' + gradeLabel + '</div>' +
+          '<div class="locker-meta">#' + l.num + ' • ' + perLabel + ' • ' + gradeLabel + roomBadge + '</div>' +
         '</div>' +
         '<div style="display:flex;gap:4px;flex-shrink:0;">' +
-          '<button class="btn btn-sm btn-sky" style="padding:2px 6px;" title="Edit Locker" onclick="openEditLockerModal(' + l.origIdx + ')">✎</button>' +
-          '<button class="btn btn-sm btn-outline" style="padding:2px 6px;" title="Delete Locker" onclick="deleteLocker(' + l.origIdx + ')">✕</button>' +
+          '<button class="btn btn-sm btn-sky" style="padding:2px 6px;" title="Edit Locker" onclick="openEditLockerModal(\'' + l.room + '\',' + l.origIdx + ')">✎</button>' +
+          '<button class="btn btn-sm btn-outline" style="padding:2px 6px;" title="Delete Locker" onclick="deleteLocker(\'' + l.room + '\',' + l.origIdx + ')">✕</button>' +
         '</div>' +
       '</div>' +
       '<div class="locker-combo-pill">Combo: ' + (l.combo || "—") + '</div>' +
     '</div>';
   }).join("") || '<p style="font-size:0.8rem;color:var(--muted);grid-column:1/-1;">No lockers matching filter.</p>';
 }
-
 function openArchiveWeekModal() { document.getElementById("archiveWeekLabel").value = "Week of " + new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}); document.getElementById("archiveModal").classList.add("open"); }
 function confirmArchiveWeek() {
   const lbl = document.getElementById("archiveWeekLabel").value.trim() || "Archived Week", tri = document.getElementById("archiveTrimester").value, dt = new Date().toLocaleDateString("en-US"), recs = [];
@@ -1465,27 +1516,31 @@ function confirmArchiveWeek() {
   const alreadyToday = state.archive.some(function(a) { return a.date === dt; });
   if (alreadyToday && !confirm("You already archived a week today (" + dt + "). Are you sure you want to archive another entry?")) return;
 
+  syncAllNorthlakeAutoRubrics();
+
   Object.keys(state.rosters).filter(function(p){ return state.rosters[p] && state.rosters[p].students; }).forEach(function(p){
     state.rosters[p].students.forEach(function(s){
       const r = getStudentWeekRecord(p, s.id), sc = getStudentWeeklyScore(p, s.id);
-      if (r.deductions.length || r.minga.length || (r.notes && r.notes.trim()) || sc < 50) recs.push({period:p,student:s.name,id:s.id,score:sc,deductions:r.deductions,minga:r.minga,notes:r.notes||""});
+      const assessments = [];
+      (state.assignments || []).forEach(function(a) {
+        if (a.scores && a.scores[s.id] !== undefined && a.scores[s.id] !== null) {
+          const shortName = a.name.replace(/^Auto:\s*/i, "").replace(/\s*\(.*?\)/g, "");
+          assessments.push({ name: shortName, pts: a.scores[s.id], max: a.max });
+        }
+      });
+
+      if (r.deductions.length || r.minga.length || (r.notes && r.notes.trim()) || assessments.length || sc < 50) {
+        recs.push({ period: p, student: s.name, id: s.id, score: sc, deductions: r.deductions, minga: r.minga, notes: r.notes || "", assessments: assessments });
+      }
     });
   });
-  state.archive.unshift({ label:lbl, trimester:tri, date:dt, records:recs });
+
+  state.archive.unshift({ label: lbl, trimester: tri, date: dt, records: recs });
   state.weeklyData = {};
   saveState();
   closeModal("archiveModal");
   refreshAll();
-  alert("Week archived & reset to 50/50!");
-}
-
-function deleteArchiveEntry(origIdx) {
-  const entry = (state.archive || [])[origIdx];
-  if (!entry) return;
-  if (!confirm("Delete archived week \"" + entry.label + "\" (" + entry.date + ")?")) return;
-  state.archive.splice(origIdx, 1);
-  saveState();
-  refreshAll();
+  alert("Week & assessment scores archived and weekly points reset to 50/50!");
 }
 
 function renderArchive() {
@@ -1496,7 +1551,18 @@ function renderArchive() {
 
   document.getElementById("archiveList").innerHTML = filt.map(function(a){
     const recs = a.records || [];
-    const rHtml = recs.filter(function(r){return !q||r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q)||a.label.toLowerCase().includes(q);}).map(function(r){ return '<div style="padding:4px 0;border-top:1px dashed var(--jets-silver);"><b>Pr.' + r.period + ' ' + r.student + '</b> (' + r.score + '/50): ' + (r.deductions||[]).map(function(d){return '[-'+d.pts+' '+d.reason+': '+d.notes+']';}).join(" ") + ' ' + (r.minga||[]).map(function(m){return '[Minga '+(m.type==='pos'?'✔':'🚩')+': '+m.notes+']';}).join(" ") + (r.notes ? ' <span style="color:var(--jets-navy);font-weight:700;">[Note: ' + r.notes + ']</span>' : '') + '</div>'; }).join("") || "All students earned 50/50.";
+    const rHtml = recs.filter(function(r){return !q||r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q)||a.label.toLowerCase().includes(q);}).map(function(r){
+      const assessStr = (r.assessments && r.assessments.length)
+        ? ' <span style="color:var(--green);font-weight:700;">[' + r.assessments.map(function(as){ return as.name + ': ' + as.pts + '/' + as.max; }).join(', ') + ']</span>'
+        : '';
+      return '<div style="padding:4px 0;border-top:1px dashed var(--jets-silver);"><b>Pr.' + r.period + ' ' + r.student + '</b> (' + r.score + '/50): ' +
+        (r.deductions||[]).map(function(d){return '[-'+d.pts+' '+d.reason+': '+d.notes+']';}).join(" ") + ' ' +
+        (r.minga||[]).map(function(m){return '[Minga '+(m.type==='pos'?'✔':'🚩')+': '+m.notes+']';}).join(" ") +
+        assessStr +
+        (r.notes ? ' <span style="color:var(--jets-navy);font-weight:700;">[Note: ' + r.notes + ']</span>' : '') +
+      '</div>';
+    }).join("") || "All students earned 50/50.";
+
     return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--jets-sky-light);">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
         '<div><strong>' + a.label + '</strong> • <span style="color:var(--jets-blue);font-weight:700;">' + a.trimester + '</span> (' + a.date + ')</div>' +
@@ -1516,17 +1582,18 @@ function exportArchiveCSV() {
   });
   if (!filt.length) { alert("No archived weeks matching current filter to export."); return; }
 
-  const rows = [["Trimester", "Week Label", "Archive Date", "Period", "Student ID", "Student Name", "Weekly Score (/50)", "Deductions", "Minga Log", "Teacher Notes"]];
+  const rows = [["Trimester", "Week Label", "Archive Date", "Period", "Student ID", "Student Name", "Weekly Score (/50)", "Assessments / Rubrics", "Deductions", "Minga Log", "Teacher Notes"]];
   filt.forEach(function(a) {
     const recs = a.records || [];
     if (!recs.length) {
-      rows.push([a.trimester, a.label, a.date, "ALL", "", "All students earned 50/50", 50, "", "", ""]);
+      rows.push([a.trimester, a.label, a.date, "ALL", "", "All students earned 50/50", 50, "", "", "", ""]);
     } else {
       recs.forEach(function(r) {
         if (q && !r.student.toLowerCase().includes(q) && !(r.notes || "").toLowerCase().includes(q) && !a.label.toLowerCase().includes(q)) return;
+        const assess = (r.assessments || []).map(function(as) { return as.name + ": " + as.pts + "/" + as.max; }).join("; ");
         const deds = (r.deductions || []).map(function(d) { return "-" + d.pts + " " + d.reason + (d.notes ? " (" + d.notes + ")" : ""); }).join("; ");
         const mingas = (r.minga || []).map(function(m) { return (m.type === "pos" ? "Positive" : "Flag") + (m.notes ? ": " + m.notes : ""); }).join("; ");
-        rows.push([a.trimester, a.label, a.date, "Pr." + r.period, r.id, r.student, r.score, deds, mingas, r.notes || ""]);
+        rows.push([a.trimester, a.label, a.date, "Pr." + r.period, r.id, r.student, r.score, assess, deds, mingas, r.notes || ""]);
       });
     }
   });
