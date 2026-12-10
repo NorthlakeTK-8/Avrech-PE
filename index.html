@@ -1318,6 +1318,9 @@ function syncAllNorthlakeAutoRubrics() {
     if (!assign) {
       assign = { id: meta.id, name: meta.name, max: meta.max, autoType: meta.autoType, scores: {} };
       state.assignments.push(assign);
+    } else {
+      assign.name = meta.name;
+      assign.max = meta.max;
     }
     if (!assign.scores) assign.scores = {};
 
