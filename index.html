@@ -233,7 +233,7 @@
     <div class="card">
       <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
       <h2><span>Fitness Testing Tracker</span><button class="btn btn-primary btn-sm" onclick="exportFitnessCSV()">⬇ Export CSV</button></h2>
-      <div class="fitness-row" style="font-weight:800;color:var(--jets-navy);border-bottom:2px solid var(--jets-navy);"><div>Student</div><div style="text-align:center;">Push-Ups</div><div style="text-align:center;">Curl-Ups</div><div style="text-align:center;">Trunk Lift</div><div style="text-align:center;">Sit & Reach</div></div>
+      <div class="fitness-row" style="font-weight:800;color:var(--jets-navy);border-bottom:2px solid var(--jets-navy);"><div>Student</div><div style="text-align:center;">Push-Ups</div><div style="text-align:center;">Curl-Ups</div><div style="text-align:center;">Trunk Lift</div><div style="text-align:center;">Sit & Reach (L / R)</div></div>
       <div id="fitnessList"></div>
     </div>
   </div>
@@ -1142,13 +1142,16 @@ function generateTeams() {
 function renderFitness() {
   const p = state.activePeriod;
   document.getElementById("fitnessList").innerHTML = state.rosters[p].students.map(function(s) {
-    const f = state.fitness[s.id] || { pushups:"", curlups:"", trunk:"", sitreach:"" };
+    const f = state.fitness[s.id] || { pushups:"", curlups:"", trunk:"", sitreachL:"", sitreachR:"" };
     return '<div class="fitness-row">' +
       '<div style="font-weight:700;font-size:0.82rem;">#' + s.num + ' ' + s.name + '</div>' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.pushups||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'pushups\',this.value)">' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.curlups||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'curlups\',this.value)">' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.trunk||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'trunk\',this.value)">' +
-      '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.sitreach||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'sitreach\',this.value)">' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">' +
+        '<input type="text" inputmode="decimal" onwheel="this.blur()" style="width:100%;min-width:0;padding:5px 2px;" value="' + (f.sitreachL||"") + '" placeholder="L" title="Left Leg" onchange="updateFitness(\'' + s.id + '\',\'sitreachL\',this.value)">' +
+        '<input type="text" inputmode="decimal" onwheel="this.blur()" style="width:100%;min-width:0;padding:5px 2px;" value="' + (f.sitreachR||"") + '" placeholder="R" title="Right Leg" onchange="updateFitness(\'' + s.id + '\',\'sitreachR\',this.value)">' +
+      '</div>' +
     '</div>';
   }).join("");
 }
@@ -1159,7 +1162,7 @@ const NORTHLAKE_AUTO_ASSIGNMENTS = [
   { id: "auto_pushups", name: "Auto: Push-Ups (7th/8th Rubric)", max: 10, autoType: "pushups" },
   { id: "auto_curlups", name: "Auto: Curl-Ups (7th/8th Rubric)", max: 10, autoType: "curlups" },
   { id: "auto_trunk", name: "Auto: Trunk Lift (Rubric)", max: 10, autoType: "trunk" },
-  { id: "auto_sitreach", name: "Auto: Sit & Reach (Rubric)", max: 5, autoType: "sitreach" }
+  { id: "auto_sitreach", name: "Auto: Sit & Reach L+R (Rubric)", max: 10, autoType: "sitreach" }
 ];
 
 function getStudentGradeNum(p, st) {
@@ -1323,12 +1326,25 @@ function syncAllNorthlakeAutoRubrics() {
         const gr = getStudentGradeNum(p, s);
                const fit = (state.fitness && state.fitness[s.id]) || {};
         const grun = (state.gradedRuns && state.gradedRuns[s.id]) || {};
-        let rawVal = null;
-        if (meta.autoType === "mile") rawVal = grun.mile;
-        else if (meta.autoType === "pacer") rawVal = grun.pacer;
-        else rawVal = fit[meta.autoType];
+             let pts = null;
+        if (meta.autoType === "sitreach") {
+          const lVal = fit.sitreachL;
+          const rVal = fit.sitreachR;
+          const hasL = lVal !== undefined && lVal !== null && String(lVal).trim() !== "";
+          const hasR = rVal !== undefined && rVal !== null && String(rVal).trim() !== "";
+          if (hasL || hasR) {
+            const lPts = hasL ? (calcNorthlakeAutoScore("sitreach", lVal, gr) || 0) : 0;
+            const rPts = hasR ? (calcNorthlakeAutoScore("sitreach", rVal, gr) || 0) : 0;
+            pts = lPts + rPts;
+          }
+        } else {
+          let rawVal = null;
+          if (meta.autoType === "mile") rawVal = grun.mile;
+          else if (meta.autoType === "pacer") rawVal = grun.pacer;
+          else rawVal = fit[meta.autoType];
+          pts = calcNorthlakeAutoScore(meta.autoType, rawVal, gr);
+        }
 
-                const pts = calcNorthlakeAutoScore(meta.autoType, rawVal, gr);
         if (pts !== null) {
           assign.scores[s.id] = pts;
         } else {
@@ -1348,6 +1364,11 @@ function clearAutoGradedScore(autoType, sid) {
   if (autoType === "mile" || autoType === "pacer") {
     if (state.gradedRuns && state.gradedRuns[sid]) {
       delete state.gradedRuns[sid][autoType];
+    }
+  } else if (autoType === "sitreach") {
+    if (state.fitness && state.fitness[sid]) {
+      state.fitness[sid].sitreachL = "";
+      state.fitness[sid].sitreachR = "";
     }
   } else {
     if (state.fitness && state.fitness[sid]) {
@@ -1371,7 +1392,16 @@ function clearAutoGradedScore(autoType, sid) {
       const gr = getStudentGradeNum(p, s);
       const fit = (state.fitness && state.fitness[s.id]) || {};
       const grun = (state.gradedRuns && state.gradedRuns[s.id]) || {};
-      let rawVal = assign.autoType === "mile" ? grun.mile : (assign.autoType === "pacer" ? grun.pacer : fit[assign.autoType]);
+      let rawVal = null;
+      if (assign.autoType === "mile") rawVal = grun.mile;
+      else if (assign.autoType === "pacer") rawVal = grun.pacer;
+      else if (assign.autoType === "sitreach") {
+        const hasL = fit.sitreachL !== undefined && fit.sitreachL !== null && String(fit.sitreachL).trim() !== "";
+        const hasR = fit.sitreachR !== undefined && fit.sitreachR !== null && String(fit.sitreachR).trim() !== "";
+        if (hasL || hasR) rawVal = "L:" + (hasL ? fit.sitreachL : "-") + " / R:" + (hasR ? fit.sitreachR : "-");
+      } else {
+        rawVal = fit[assign.autoType];
+      }
       const sc = assign.scores[s.id];
       const hasScore = sc !== undefined && sc !== null;
       const rawBadge = (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "")
