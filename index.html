@@ -224,9 +224,18 @@
   </div>
 
   <div id="tab-teams" class="tab-pane">
-    <div class="card">
+        <div class="card">
       <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
-      <h2>Random Student Number Picker (Active Period)</h2>
+      <h2><span>Random Student Number Picker</span><span id="rngProgressBadge" style="font-size:0.78rem;color:var(--jets-blue);font-weight:800;"></span></h2>
+      <div class="rng-box">
+        <div class="rng-number" id="rngNumber">--</div>
+        <div class="rng-student" id="rngStudent">Tap below to pick a present student (no repeats)</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
+          <button class="btn btn-primary" onclick="pickRandomStudent()">🎲 Pick Random Student</button>
+          <button class="btn btn-outline" onclick="resetRandomPickerPool()">↺ Reset Pool</button>
+        </div>
+      </div>
+    </div>
       <div class="rng-box">
         <div class="rng-number" id="rngNumber">--</div>
         <div class="rng-student" id="rngStudent">Tap below to pick a present student</div>
@@ -1286,7 +1295,54 @@ function openLeaderboardPrint() {
   '</body></html>');
   win.document.close();
 }
-function pickRandomStudent() { const p = state.activePeriod, today = getTodayWeekdayMF(), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}); if (!pres.length) return; const pick = pres.at(Math.floor(Math.random()*pres.length)); document.getElementById("rngNumber").textContent = "#" + pick.num; document.getElementById("rngStudent").textContent = pick.name; }
+function picvar pickedStudentsByPeriod = {};
+
+function updateRngProgressBadge() {
+  const p = state.activePeriod;
+  const today = getTodayWeekdayMF();
+  const badge = document.getElementById("rngProgressBadge");
+  if (!badge || !state.rosters || !state.rosters[p]) return;
+  const pres = state.rosters[p].students.filter(function(s) {
+    return getStudentWeekRecord(p, s.id).days[today] !== "Absent";
+  });
+  const pickedSet = pickedStudentsByPeriod[p] || new Set();
+  const pickedCount = pres.filter(function(s) { return pickedSet.has(s.id); }).length;
+  badge.textContent = "Picked: " + pickedCount + " / " + pres.length;
+}
+
+function pickRandomStudent() {
+  const p = state.activePeriod;
+  const today = getTodayWeekdayMF();
+  const pres = state.rosters[p].students.filter(function(s) {
+    return getStudentWeekRecord(p, s.id).days[today] !== "Absent";
+  });
+  if (!pres.length) return;
+
+  if (!pickedStudentsByPeriod[p]) pickedStudentsByPeriod[p] = new Set();
+  const remaining = pres.filter(function(s) { return !pickedStudentsByPeriod[p].has(s.id); });
+
+  if (!remaining.length) {
+    document.getElementById("rngNumber").textContent = "DONE!";
+    document.getElementById("rngStudent").textContent = "All " + pres.length + " present students have been picked! Tap Reset Pool to start over.";
+    updateRngProgressBadge();
+    return;
+  }
+
+  const pick = remaining[Math.floor(Math.random() * remaining.length)];
+  pickedStudentsByPeriod[p].add(pick.id);
+  document.getElementById("rngNumber").textContent = "#" + pick.num;
+  document.getElementById("rngStudent").textContent = pick.name;
+  updateRngProgressBadge();
+}
+
+function resetRandomPickerPool() {
+  const p = state.activePeriod;
+  pickedStudentsByPeriod[p] = new Set();
+  document.getElementById("rngNumber").textContent = "--";
+  document.getElementById("rngStudent").textContent = "Pool reset! Tap below to pick a present student";
+  updateRngProgressBadge();
+}
+kRandomStudent() { const p = state.activePeriod, today = getTodayWeekdayMF(), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}); if (!pres.length) return; const pick = pres.at(Math.floor(Math.random()*pres.length)); document.getElementById("rngNumber").textContent = "#" + pick.num; document.getElementById("rngStudent").textContent = pick.name; }
 
 function pickRandomStudentAllClasses() {
   const today = getTodayWeekdayMF();
