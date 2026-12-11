@@ -226,10 +226,23 @@
   <div id="tab-teams" class="tab-pane">
     <div class="card">
       <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
-      <h2>Random Student Number Picker</h2><div class="rng-box"><div class="rng-number" id="rngNumber">--</div><div class="rng-student" id="rngStudent">Tap below to pick a present student</div><button class="btn btn-primary" style="margin-top:12px;" onclick="pickRandomStudent()">🎲 Pick Random Student</button></div></div>
+      <h2>Random Student Number Picker (Active Period)</h2>
+      <div class="rng-box">
+        <div class="rng-number" id="rngNumber">--</div>
+        <div class="rng-student" id="rngStudent">Tap below to pick a present student</div>
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="pickRandomStudent()">🎲 Pick Random Student</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Random Student Picker — All Classes (Periods 2, 3, 4 & 5)</h2>
+      <div class="rng-box">
+        <div class="rng-number" id="rngAllNumber">--</div>
+        <div class="rng-student" id="rngAllStudent">Tap below to pick a present student from Periods 2–5</div>
+        <button class="btn btn-sky" style="margin-top:12px;font-weight:800;border:2px solid var(--jets-navy);" onclick="pickRandomStudentAllClasses()">🎲 Pick From Periods 2–5</button>
+      </div>
+    </div>
     <div class="card"><h2>Smart Team Generator (Present Only)</h2><div style="display:flex;gap:8px;margin-bottom:10px;"><select id="numTeamsSelect"><option value="2">2 Teams</option><option value="3">3 Teams</option><option value="4" selected>4 Teams</option><option value="6">6 Teams</option><option value="8">8 Teams</option></select><button class="btn btn-green" onclick="generateTeams()">⚡ Build Teams</button></div><div id="teamsOutput"></div></div>
   </div>
-
   <div id="tab-fitness" class="tab-pane">
     <div class="card">
       <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
@@ -1274,6 +1287,24 @@ function openLeaderboardPrint() {
   win.document.close();
 }
 function pickRandomStudent() { const p = state.activePeriod, today = getTodayWeekdayMF(), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}); if (!pres.length) return; const pick = pres.at(Math.floor(Math.random()*pres.length)); document.getElementById("rngNumber").textContent = "#" + pick.num; document.getElementById("rngStudent").textContent = pick.name; }
+
+function pickRandomStudentAllClasses() {
+  const today = getTodayWeekdayMF();
+  const targetPeriods = ["2", "3", "4", "5"];
+  const pool = [];
+  targetPeriods.forEach(function(p) {
+    if (!state.rosters || !state.rosters[p] || !Array.isArray(state.rosters[p].students)) return;
+    state.rosters[p].students.forEach(function(s) {
+      if (getStudentWeekRecord(p, s.id).days[today] !== "Absent") {
+        pool.push({ period: p, num: s.num, name: s.name });
+      }
+    });
+  });
+  if (!pool.length) return;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  document.getElementById("rngAllNumber").textContent = "Pr." + pick.period + " • #" + pick.num;
+  document.getElementById("rngAllStudent").textContent = pick.name;
+}
 function generateTeams() {
   const p = state.activePeriod, today = getTodayWeekdayMF(), cnt = Number(document.getElementById("numTeamsSelect").value), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}).slice();
   for (let i = pres.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); const tmp = pres.at(i); pres.splice(i,1,pres.at(j)); pres.splice(j,1,tmp); }
