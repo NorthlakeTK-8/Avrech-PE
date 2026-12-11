@@ -1169,28 +1169,35 @@ function saveGradedRunScores() {
   syncAllNorthlakeAutoRubrics(); saveState(); renderRunnerGrid(); renderRubricGrading();
   alert("Saved & graded " + gradedCount + " " + (mode === "mile" ? "Mile" : "PACER") + " scores (including PR bonus bumps)! Check the Rubrics tab.");
 }
-  function openLeaderboardPrint() {
-  const boysNames = new Set(), girlsNames = new Set();
-  if (state.lockers) {
-    (state.lockers.Boys || []).forEach(function(l) {
-      if (l.student) boysNames.add(l.student.replace(/^\*+/, "").trim().toLowerCase());
-    });
-    (state.lockers.Girls || []).forEach(function(l) {
-      if (l.student) girlsNames.add(l.student.replace(/^\*+/, "").trim().toLowerCase());
-    });
-  }
+ const STUDENT_GENDER_MAP = {
+  "980089724":"F","980123581":"F","980131526":"M","980100984":"M","980131377":"M","980123722":"F","980072291":"M","980093514":"F",
+  "980126024":"F","980107683":"F","980086842":"M","980119594":"F","980090622":"M","980120044":"M","980128468":"F","980134446":"M",
+  "980125377":"M","980121796":"M","980130914":"M","980083935":"F","980128461":"F","980133424":"M","980132804":"F","980092363":"F",
+  "980120943":"M","980078701":"F","980080079":"F","980109191":"M","980121706":"F","980134447":"M","980120660":"F","980130774":"F",
+  "980084015":"M","980121133":"F","980087065":"M","980130063":"M","980112218":"F","980112319":"M","980134467":"M","980120703":"M",
+  "980133795":"F","980132858":"M","980089370":"M","980121701":"F","980127829":"F","980134623":"F","980132223":"F","980127570":"M",
+  "980121582":"F","980119459":"M","980081684":"M","980090151":"F","980098265":"M","980094507":"M","980091657":"F","980119317":"F",
+  "980124561":"F","980123519":"F","980128606":"M","980090117":"M","980126927":"F","980120279":"F","980130064":"M","980132829":"F",
+  "980084795":"F","980123522":"M","980123988":"F","980123670":"F","980133417":"M","980109819":"F","980084003":"F","980130633":"F",
+  "980083552":"M","980080125":"F","980113466":"M","980121927":"M","980107806":"M","980098934":"F","980134444":"M","980075312":"M",
+  "980124295":"M","980084618":"M","980121531":"M","980134653":"M","980112837":"M","980128698":"M","980125440":"F","980115191":"M",
+  "980114717":"M","980121844":"F","980083104":"M","980083999":"F","980121804":"F","980116259":"M","980084524":"F","980124591":"M",
+  "980108115":"F","980120791":"F","980127578":"F","980079411":"F","980083466":"F","980120027":"F","980126951":"M","980126909":"M",
+  "980078697":"M","980075313":"M","980085313":"F","980076645":"M","980090572":"M","980069911":"M","980075284":"F","980121801":"M",
+  "980130016":"M","980101688":"M","980077720":"F","980126915":"M","980121850":"M","980127689":"M","980119577":"F","980086386":"M"
+};
 
+function openLeaderboardPrint() {
   const allStudents = new Map();
+
   Object.keys(state.rosters || {}).filter(function(p) { return state.rosters[p] && state.rosters[p].students; }).forEach(function(p) {
     state.rosters[p].students.forEach(function(s) {
       if (allStudents.has(s.id)) return;
       const cleanName = s.name.replace(/^\*+/, "").trim();
       const parts = cleanName.split(",");
       const displayName = parts.length === 2 ? (parts[1].trim() + " " + parts[0].trim()) : cleanName;
-      const lowerRaw = cleanName.toLowerCase();
-      let gender = "Unknown";
-      if (boysNames.has(lowerRaw)) gender = "Boys";
-      else if (girlsNames.has(lowerRaw)) gender = "Girls";
+      const gCode = s.gender || STUDENT_GENDER_MAP[String(s.id)] || "";
+      const gender = (gCode === "M" || gCode === "Boys") ? "Boys" : ((gCode === "F" || gCode === "Girls") ? "Girls" : "Unknown");
 
       const pr = (state.prs && state.prs[s.id]) || {};
       allStudents.set(s.id, {
@@ -1210,6 +1217,62 @@ function saveGradedRunScores() {
   const topMileBoys = list.filter(function(x) { return x.gender === "Boys" && x.mileSec > 0; }).sort(function(a, b) { return a.mileSec - b.mileSec; }).slice(0, 10);
   const topMileGirls = list.filter(function(x) { return x.gender === "Girls" && x.mileSec > 0; }).sort(function(a, b) { return a.mileSec - b.mileSec; }).slice(0, 10);
 
+  function buildRows(bArr, gArr, valKey) {
+    let rowsHtml = "";
+    for (let i = 0; i < 10; i++) {
+      const b = bArr[i], g = gArr[i];
+      rowsHtml += '<tr>' +
+        '<td class="rank">' + (i + 1) + '</td>' +
+        '<td class="name">' + (b ? b.name : "") + '</td>' +
+        '<td class="val">' + (b ? b[valKey] : "") + '</td>' +
+        '<td class="spacer"></td>' +
+        '<td class="rank">' + (i + 1) + '</td>' +
+        '<td class="name">' + (g ? g.name : "") + '</td>' +
+        '<td class="val">' + (g ? g[valKey] : "") + '</td>' +
+      '</tr>';
+    }
+    return rowsHtml;
+  }
+
+  const todayDate = new Date().toLocaleDateString("en-US");
+  const logoHtml = state.logoDataUrl ? '<img src="' + state.logoDataUrl + '" class="watermark">' : '';
+  const topPB = topPacerBoys[0], topPG = topPacerGirls[0];
+
+  const win = window.open("", "_blank");
+  win.document.write('<!DOCTYPE html><html><head><title>Northlake TK-8 Top PACER & Mile</title><style>' +
+    '@page { size: letter portrait; margin: 0.4in; }' +
+    'body { font-family: Calibri, Arial, sans-serif; color: #0a2a52; margin: 0; position: relative; }' +
+    '.watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 520px; opacity: 0.14; z-index: -1; pointer-events: none; }' +
+    'h2 { text-align: center; margin: 4px 0 8px; font-size: 18pt; letter-spacing: 0.5px; }' +
+    'table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10.5pt; }' +
+    'th { background: #dbeafe; border: 1px solid #64748b; padding: 5px; font-size: 11pt; }' +
+    'td { border: 1px solid #94a3b8; padding: 4px 7px; height: 20px; }' +
+    'td.rank { width: 26px; text-align: center; font-weight: bold; }' +
+    'td.name { width: 32%; font-weight: 600; }' +
+    'td.val { width: 13%; text-align: center; font-weight: bold; }' +
+    'td.spacer, th.spacer { border: none; background: transparent; width: 24px; }' +
+    '.rec-row td { background: #f8fafc; font-weight: bold; }' +
+    '.footer { font-size: 9.5pt; font-weight: bold; margin-top: 6px; }' +
+  '</style></head><body>' + logoHtml +
+    '<h2>Top Pacer Laps</h2>' +
+    '<table>' +
+      '<tr><th colspan="3">BOYS</th><th class="spacer"></th><th colspan="3">GIRLS</th></tr>' +
+      buildRows(topPacerBoys, topPacerGirls, "pacer") +
+      '<tr><td colspan="3" style="border:none;height:6px;"></td><td class="spacer"></td><td colspan="3" style="border:none;"></td></tr>' +
+      '<tr class="rec-row"><td colspan="2">Record: ' + (topPB ? topPB.name : "Josiah Martin") + '</td><td class="val">' + (topPB ? topPB.pacer : "91") + ' (2026-27)</td><td class="spacer"></td><td colspan="2">Record: ' + (topPG ? topPG.name : "Isabella Kloes") + '</td><td class="val">' + (topPG ? topPG.pacer : "63") + ' (2026-27)</td></tr>' +
+    '</table>' +
+    '<h2 style="margin-top:16px;">Top Mile Times</h2>' +
+    '<table>' +
+      '<tr><th colspan="3">BOYS</th><th class="spacer"></th><th colspan="3">GIRLS</th></tr>' +
+      buildRows(topMileBoys, topMileGirls, "mile") +
+      '<tr><td colspan="3" style="border:none;height:6px;"></td><td class="spacer"></td><td colspan="3" style="border:none;"></td></tr>' +
+      '<tr class="rec-row"><td colspan="2">Record: Romeo Gomez</td><td class="val">6:05 (2025-26)</td><td class="spacer"></td><td colspan="2">Record: Galilea Magana Garcia</td><td class="val">8:00 (2025-26)</td></tr>' +
+    '</table>' +
+    '<div class="footer">Updated: ' + todayDate + '</div>' +
+    '<script>window.onload = function(){ window.print(); };<\/script>' +
+  '</body></html>');
+  win.document.close();
+}
   function buildRows(bArr, gArr, valKey) {
     let rowsHtml = "";
     for (let i = 0; i < 10; i++) {
