@@ -1343,25 +1343,6 @@ function resetRandomPickerPool() {
   document.getElementById("rngStudent").textContent = "Pool reset! Tap below to pick a present student";
   updateRngProgressBadge();
 }
-kRandomStudent() { const p = state.activePeriod, today = getTodayWeekdayMF(), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}); if (!pres.length) return; const pick = pres.at(Math.floor(Math.random()*pres.length)); document.getElementById("rngNumber").textContent = "#" + pick.num; document.getElementById("rngStudent").textContent = pick.name; }
-
-function pickRandomStudentAllClasses() {
-  const today = getTodayWeekdayMF();
-  const targetPeriods = ["2", "3", "4", "5"];
-  const pool = [];
-  targetPeriods.forEach(function(p) {
-    if (!state.rosters || !state.rosters[p] || !Array.isArray(state.rosters[p].students)) return;
-    state.rosters[p].students.forEach(function(s) {
-      if (getStudentWeekRecord(p, s.id).days[today] !== "Absent") {
-        pool.push({ period: p, num: s.num, name: s.name });
-      }
-    });
-  });
-  if (!pool.length) return;
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  document.getElementById("rngAllNumber").textContent = "Pr." + pick.period + " • #" + pick.num;
-  document.getElementById("rngAllStudent").textContent = pick.name;
-}
 function generateTeams() {
   const p = state.activePeriod, today = getTodayWeekdayMF(), cnt = Number(document.getElementById("numTeamsSelect").value), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}).slice();
   for (let i = pres.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); const tmp = pres.at(i); pres.splice(i,1,pres.at(j)); pres.splice(j,1,tmp); }
