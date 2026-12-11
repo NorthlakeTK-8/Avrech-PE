@@ -1291,10 +1291,12 @@ function openLeaderboardPrint() {
       '<tr class="rec-row"><td colspan="2">Record: Romeo Gomez</td><td class="val">6:05 (2025-26)</td><td class="spacer"></td><td colspan="2">Record: Galilea Magana Garcia</td><td class="val">8:00 (2025-26)</td></tr>' +
     '</table>' +
     '<div class="footer">Updated: ' + todayDate + '</div>' +
-    '<script>window.onload = function(){ window.print(); };<\/script>' +
+      '<script>window.onload = function(){ window.print(); };<\/script>' +
   '</body></html>');
   win.document.close();
 }
+
+var pickedStudentsByPeriod = {};
 function picvar pickedStudentsByPeriod = {};
 
 function updateRngProgressBadge() {
