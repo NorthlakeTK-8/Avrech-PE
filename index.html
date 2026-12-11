@@ -209,7 +209,8 @@
         <button class="btn btn-sky" style="font-weight:800;border:2px solid var(--jets-navy);" onclick="stampChuteTime()">⏱ Stamp Finish</button>
         <button class="btn btn-amber" onclick="resetStopwatch()">↺ Reset</button>
         <button class="btn btn-outline" style="font-weight:800;border:2px solid var(--jets-navy);" onclick="saveTimerPRs()">🏆 Save PRs</button>
-        <button class="btn btn-primary" style="font-weight:800;" onclick="saveGradedRunScores()">📊 Save Graded Scores</button>
+                <button class="btn btn-primary" style="font-weight:800;" onclick="saveGradedRunScores()">📊 Save Graded Scores</button>
+        <button class="btn btn-outline" style="font-weight:800;border:2px solid var(--jets-blue);color:var(--jets-navy);" onclick="openLeaderboardPrint()">🖨️ Top 10 PDF</button>
       </div>
       <div id="chuteBar" style="display:none;background:var(--jets-sky-light);border:2px solid var(--jets-blue);border-radius:10px;padding:10px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -830,7 +831,7 @@ function closeModal(id) { document.getElementById(id).classList.remove("open"); 
 function copyScoresForAeries() { const p = state.activePeriod; navigator.clipboard.writeText(state.rosters[p].students.map(function(s){return getStudentWeeklyScore(p, s.id);}).join("\n")); alert("Copied scores in Aeries order!"); }
 function exportAeriesScoresCSV() { const p = state.activePeriod; let csv = "Student ID,Student Name,Weekly Score\n"; state.rosters[p].students.forEach(function(s){ csv += s.id + ',"' + s.name + '",' + getStudentWeeklyScore(p, s.id) + '\n'; }); downloadFile(csv, "Aeries_Grades_Per" + p + ".csv", "text/csv"); }
 var swTimer = null, swRunning = false, swElapsed = 0, swStart = 0, lapCounts = {}, lastLapTimes = {}, lapTimeHistory = {};
-var chuteQueue = [], selectedChuteId = null, chuteCounter = 0;
+var chuteQueue = [], selectedChuteId = null, chuteCounter = 0, newlyEarnedPRs = {};
 
 function toggleStopwatch() {
   const btn = document.getElementById("swStartBtn");
@@ -859,6 +860,7 @@ function resetStopwatch() {
   chuteQueue = [];
   selectedChuteId = null;
   chuteCounter = 0;
+  newlyEarnedPRs = {};
   document.getElementById("stopwatchDisplay").textContent = "00:00.0";
   document.getElementById("swStartBtn").textContent = "▶ Start";
   renderChuteQueue();
@@ -1007,31 +1009,53 @@ function saveManualRunnerTime() {
 function renderRunnerGrid() {
   const p = state.activePeriod;
   const target = getTargetLaps();
+  const today = getTodayWeekdayMF();
+
   const sortedStudents = state.rosters[p].students.slice().sort(function(a, b) {
-    const aDone = target > 0 && (lapCounts[a.id] || 0) >= target;
-    const bDone = target > 0 && (lapCounts[b.id] || 0) >= target;
+    const aAbs = getStudentWeekRecord(p, a.id).days[today] === "Absent";
+    const bAbs = getStudentWeekRecord(p, b.id).days[today] === "Absent";
+    const aDone = aAbs || (target > 0 && (lapCounts[a.id] || 0) >= target);
+    const bDone = bAbs || (target > 0 && (lapCounts[b.id] || 0) >= target);
     if (aDone !== bDone) return aDone ? 1 : -1;
+    if (aAbs !== bAbs) return aAbs ? 1 : -1;
     return Number(a.num) - Number(b.num);
   });
 
   document.getElementById("runnerGrid").innerHTML = sortedStudents.map(function(s) {
     const pr = state.prs[s.id] || {};
     const laps = lapCounts[s.id] || 0;
-    const isFinished = target > 0 && laps >= target;
+    const isAbsent = getStudentWeekRecord(p, s.id).days[today] === "Absent";
+    const isFinished = !isAbsent && target > 0 && laps >= target;
+    const isNewPR = !!newlyEarnedPRs[s.id];
 
-    const cardStyle = isFinished
-      ? ' style="background:#dcfce7;border-color:var(--green);"'
-      : (selectedChuteId ? ' style="border-color:var(--amber);"' : '');
-    const statusHtml = isFinished
-      ? '<span class="r-laps" style="color:#166534;font-size:0.88rem;font-weight:900;">🏁 Final: ' + (lastLapTimes[s.id] || "--:--.-") + '</span>'
-      : '<span class="r-laps">Laps: ' + laps + (target > 0 ? '/' + target : '') + ' (' + (lastLapTimes[s.id] || (selectedChuteId ? "Tap to Assign Time" : "Tap")) + ')</span>';
-    const undoBtnHtml = laps > 0
+    let cardStyle = '';
+    if (isAbsent) {
+      cardStyle = ' style="background:#f1f5f9;border-color:#94a3b8;opacity:0.55;"';
+    } else if (isNewPR) {
+      cardStyle = ' style="background:#fef9c3;border:2.5px solid #eab308;box-shadow:0 0 10px rgba(234,179,8,0.35);"';
+    } else if (isFinished) {
+      cardStyle = ' style="background:#dcfce7;border-color:var(--green);"';
+    } else if (selectedChuteId) {
+      cardStyle = ' style="border-color:var(--amber);"';
+    }
+
+    let statusHtml = '';
+    if (isAbsent) {
+      statusHtml = '<span class="r-laps" style="color:#64748b;font-weight:800;">🚫 Absent Today</span>';
+    } else if (isFinished) {
+      statusHtml = '<span class="r-laps" style="color:#166534;font-size:0.88rem;font-weight:900;">🏁 Final: ' + (lastLapTimes[s.id] || "--:--.-") + '</span>';
+    } else {
+      statusHtml = '<span class="r-laps">Laps: ' + laps + (target > 0 ? '/' + target : '') + ' (' + (lastLapTimes[s.id] || (selectedChuteId ? "Tap to Assign Time" : "Tap")) + ')</span>';
+    }
+
+    const prBadge = isNewPR ? ' <span style="background:#eab308;color:#fff;font-size:0.66rem;font-weight:900;padding:1px 5px;border-radius:4px;">🏆 NEW PR!</span>' : '';
+    const undoBtnHtml = (!isAbsent && laps > 0)
       ? '<button type="button" class="pr-edit-btn" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b;" onclick="undoRunnerLap(\'' + s.id + '\')">↩ -1</button>'
       : '';
 
     return '<div class="runner-card"' + cardStyle + '>' +
-      '<div class="runner-tap-area" style="' + ((isFinished && !selectedChuteId) ? 'cursor:default;' : '') + '" onclick="recordRunnerLap(\'' + s.id + '\')">' +
-        '<span class="r-name">#' + s.num + ' ' + s.name + '</span>' +
+      '<div class="runner-tap-area" style="' + ((isAbsent || (isFinished && !selectedChuteId)) ? 'cursor:default;' : '') + '" onclick="' + (isAbsent ? '' : 'recordRunnerLap(\'' + s.id + '\')') + '">' +
+        '<span class="r-name">#' + s.num + ' ' + s.name + prBadge + '</span>' +
         statusHtml +
       '</div>' +
       '<div class="runner-pr-row">' +
@@ -1045,7 +1069,6 @@ function renderRunnerGrid() {
     '</div>';
   }).join("");
 }
-
 function openPrEditModal(sid) {
   prEditTargetStudent = sid;
   const s = state.rosters[state.activePeriod].students.find(function(x){ return x.id === sid; });
@@ -1106,13 +1129,21 @@ function saveTimerPRs() {
     if (!state.prs[s.id]) state.prs[s.id] = {};
     if (mode === "mile" && (lapCounts[s.id]||0) >= 4 && lastLapTimes[s.id]) {
       const cur = state.prs[s.id].mile;
-      if (!cur || parseMileSeconds(lastLapTimes[s.id]) < parseMileSeconds(cur)) { state.prs[s.id].mile = lastLapTimes[s.id]; updated++; }
+      if (!cur || parseMileSeconds(lastLapTimes[s.id]) < parseMileSeconds(cur)) {
+        state.prs[s.id].mile = lastLapTimes[s.id];
+        newlyEarnedPRs[s.id] = "mile";
+        updated++;
+      }
     } else if (mode === "pacer" && (lapCounts[s.id]||0) > 0) {
-      if (lapCounts[s.id] > (state.prs[s.id].pacer||0)) { state.prs[s.id].pacer = lapCounts[s.id]; updated++; }
+      if (lapCounts[s.id] > (state.prs[s.id].pacer||0)) {
+        state.prs[s.id].pacer = lapCounts[s.id];
+        newlyEarnedPRs[s.id] = "pacer";
+        updated++;
+      }
     }
   });
   saveState(); renderRunnerGrid();
-  alert("Saved " + updated + " new season PRs!");
+  alert("Saved " + updated + " new season PRs! New PR cards are highlighted until Reset.");
 }
 
 function saveGradedRunScores() {
@@ -1122,15 +1153,118 @@ function saveGradedRunScores() {
   state.rosters[p].students.forEach(function(s) {
     if (!state.gradedRuns[s.id]) state.gradedRuns[s.id] = {};
     if (mode === "mile" && (lapCounts[s.id]||0) >= 4 && lastLapTimes[s.id]) {
+      const prevBest = state.prs[s.id] && state.prs[s.id].mile;
+      const beatPR = !prevBest || parseMileSeconds(lastLapTimes[s.id]) < parseMileSeconds(prevBest);
       state.gradedRuns[s.id].mile = lastLapTimes[s.id];
+      state.gradedRuns[s.id].milePRBonus = beatPR;
       gradedCount++;
     } else if (mode === "pacer" && (lapCounts[s.id]||0) > 0) {
+      const prevBest = Number((state.prs[s.id] && state.prs[s.id].pacer) || 0);
+      const beatPR = lapCounts[s.id] > prevBest;
       state.gradedRuns[s.id].pacer = lapCounts[s.id];
+      state.gradedRuns[s.id].pacerPRBonus = beatPR;
       gradedCount++;
     }
   });
   syncAllNorthlakeAutoRubrics(); saveState(); renderRunnerGrid(); renderRubricGrading();
-  alert("Saved & graded " + gradedCount + " " + (mode === "mile" ? "Mile" : "PACER") + " scores! Check the Rubrics tab.");
+  alert("Saved & graded " + gradedCount + " " + (mode === "mile" ? "Mile" : "PACER") + " scores (including PR bonus bumps)! Check the Rubrics tab.");
+}
+  function openLeaderboardPrint() {
+  const boysNames = new Set(), girlsNames = new Set();
+  if (state.lockers) {
+    (state.lockers.Boys || []).forEach(function(l) {
+      if (l.student) boysNames.add(l.student.replace(/^\*+/, "").trim().toLowerCase());
+    });
+    (state.lockers.Girls || []).forEach(function(l) {
+      if (l.student) girlsNames.add(l.student.replace(/^\*+/, "").trim().toLowerCase());
+    });
+  }
+
+  const allStudents = new Map();
+  Object.keys(state.rosters || {}).filter(function(p) { return state.rosters[p] && state.rosters[p].students; }).forEach(function(p) {
+    state.rosters[p].students.forEach(function(s) {
+      if (allStudents.has(s.id)) return;
+      const cleanName = s.name.replace(/^\*+/, "").trim();
+      const parts = cleanName.split(",");
+      const displayName = parts.length === 2 ? (parts[1].trim() + " " + parts[0].trim()) : cleanName;
+      const lowerRaw = cleanName.toLowerCase();
+      let gender = "Unknown";
+      if (boysNames.has(lowerRaw)) gender = "Boys";
+      else if (girlsNames.has(lowerRaw)) gender = "Girls";
+
+      const pr = (state.prs && state.prs[s.id]) || {};
+      allStudents.set(s.id, {
+        id: s.id,
+        name: displayName,
+        gender: gender,
+        pacer: Number(pr.pacer || 0),
+        mile: pr.mile || "",
+        mileSec: parseMileSeconds(pr.mile)
+      });
+    });
+  });
+
+  const list = Array.from(allStudents.values());
+  const topPacerBoys = list.filter(function(x) { return x.gender === "Boys" && x.pacer > 0; }).sort(function(a, b) { return b.pacer - a.pacer; }).slice(0, 10);
+  const topPacerGirls = list.filter(function(x) { return x.gender === "Girls" && x.pacer > 0; }).sort(function(a, b) { return b.pacer - a.pacer; }).slice(0, 10);
+  const topMileBoys = list.filter(function(x) { return x.gender === "Boys" && x.mileSec > 0; }).sort(function(a, b) { return a.mileSec - b.mileSec; }).slice(0, 10);
+  const topMileGirls = list.filter(function(x) { return x.gender === "Girls" && x.mileSec > 0; }).sort(function(a, b) { return a.mileSec - b.mileSec; }).slice(0, 10);
+
+  function buildRows(bArr, gArr, valKey) {
+    let rowsHtml = "";
+    for (let i = 0; i < 10; i++) {
+      const b = bArr[i], g = gArr[i];
+      rowsHtml += '<tr>' +
+        '<td class="rank">' + (i + 1) + '</td>' +
+        '<td class="name">' + (b ? b.name : "") + '</td>' +
+        '<td class="val">' + (b ? b[valKey] : "") + '</td>' +
+        '<td class="spacer"></td>' +
+        '<td class="rank">' + (i + 1) + '</td>' +
+        '<td class="name">' + (g ? g.name : "") + '</td>' +
+        '<td class="val">' + (g ? g[valKey] : "") + '</td>' +
+      '</tr>';
+    }
+    return rowsHtml;
+  }
+
+  const todayDate = new Date().toLocaleDateString("en-US");
+  const logoHtml = state.logoDataUrl ? '<img src="' + state.logoDataUrl + '" class="watermark">' : '';
+  const topPB = topPacerBoys[0], topPG = topPacerGirls[0];
+
+  const win = window.open("", "_blank");
+  win.document.write('<!DOCTYPE html><html><head><title>Northlake TK-8 Top PACER & Mile</title><style>' +
+    '@page { size: letter portrait; margin: 0.4in; }' +
+    'body { font-family: Calibri, Arial, sans-serif; color: #0a2a52; margin: 0; position: relative; }' +
+    '.watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 520px; opacity: 0.14; z-index: -1; pointer-events: none; }' +
+    'h2 { text-align: center; margin: 4px 0 8px; font-size: 18pt; letter-spacing: 0.5px; }' +
+    'table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10.5pt; }' +
+    'th { background: #dbeafe; border: 1px solid #64748b; padding: 5px; font-size: 11pt; }' +
+    'td { border: 1px solid #94a3b8; padding: 4px 7px; height: 20px; }' +
+    'td.rank { width: 26px; text-align: center; font-weight: bold; }' +
+    'td.name { width: 32%; font-weight: 600; }' +
+    'td.val { width: 13%; text-align: center; font-weight: bold; }' +
+    'td.spacer, th.spacer { border: none; background: transparent; width: 24px; }' +
+    '.rec-row td { background: #f8fafc; font-weight: bold; }' +
+    '.footer { font-size: 9.5pt; font-weight: bold; margin-top: 6px; }' +
+  '</style></head><body>' + logoHtml +
+    '<h2>Top Pacer Laps</h2>' +
+    '<table>' +
+      '<tr><th colspan="3">BOYS</th><th class="spacer"></th><th colspan="3">GIRLS</th></tr>' +
+      buildRows(topPacerBoys, topPacerGirls, "pacer") +
+      '<tr><td colspan="3" style="border:none;height:6px;"></td><td class="spacer"></td><td colspan="3" style="border:none;"></td></tr>' +
+      '<tr class="rec-row"><td colspan="2">Record: ' + (topPB ? topPB.name : "Josiah Martin") + '</td><td class="val">' + (topPB ? topPB.pacer : "91") + ' (2026-27)</td><td class="spacer"></td><td colspan="2">Record: ' + (topPG ? topPG.name : "Isabella Kloes") + '</td><td class="val">' + (topPG ? topPG.pacer : "63") + ' (2026-27)</td></tr>' +
+    '</table>' +
+    '<h2 style="margin-top:16px;">Top Mile Times</h2>' +
+    '<table>' +
+      '<tr><th colspan="3">BOYS</th><th class="spacer"></th><th colspan="3">GIRLS</th></tr>' +
+      buildRows(topMileBoys, topMileGirls, "mile") +
+      '<tr><td colspan="3" style="border:none;height:6px;"></td><td class="spacer"></td><td colspan="3" style="border:none;"></td></tr>' +
+      '<tr class="rec-row"><td colspan="2">Record: Romeo Gomez</td><td class="val">6:05 (2025-26)</td><td class="spacer"></td><td colspan="2">Record: Galilea Magana Garcia</td><td class="val">8:00 (2025-26)</td></tr>' +
+    '</table>' +
+    '<div class="footer">Updated: ' + todayDate + '</div>' +
+    '<script>window.onload = function(){ window.print(); };<\/script>' +
+  '</body></html>');
+  win.document.close();
 }
 function pickRandomStudent() { const p = state.activePeriod, today = getTodayWeekdayMF(), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}); if (!pres.length) return; const pick = pres.at(Math.floor(Math.random()*pres.length)); document.getElementById("rngNumber").textContent = "#" + pick.num; document.getElementById("rngStudent").textContent = pick.name; }
 function generateTeams() {
@@ -1340,12 +1474,17 @@ function syncAllNorthlakeAutoRubrics() {
             const rPts = hasR ? (calcNorthlakeAutoScore("sitreach", rVal, gr) || 0) : 0;
             pts = lPts + rPts;
           }
-        } else {
+             } else {
           let rawVal = null;
           if (meta.autoType === "mile") rawVal = grun.mile;
           else if (meta.autoType === "pacer") rawVal = grun.pacer;
           else rawVal = fit[meta.autoType];
           pts = calcNorthlakeAutoScore(meta.autoType, rawVal, gr);
+
+          // Apply PR Bonus Bump for Mile & PACER: below 7 -> 7/10; 7 or higher -> +1 (up to 11/10)
+          if (pts !== null && ((meta.autoType === "mile" && grun.milePRBonus) || (meta.autoType === "pacer" && grun.pacerPRBonus))) {
+            pts = pts < 7 ? 7 : Math.min(11, pts + 1);
+          }
         }
 
         if (pts !== null) {
@@ -1383,18 +1522,23 @@ function clearAutoGradedScore(autoType, sid) {
   renderFitness();
   renderRubricGrading();
 }
-  function renderRubricGrading() {
+ function renderRubricGrading() {
   syncAllNorthlakeAutoRubrics();
   const sel = document.getElementById("assignmentSelect"), cur = sel.value || (state.assignments.at(0) && state.assignments.at(0).id);
   sel.innerHTML = state.assignments.map(function(a){ return '<option value="' + a.id + '" ' + (a.id===cur?'selected':'') + '>' + a.name + ' (' + a.max + ' pts)</option>'; }).join("");
   const assign = state.assignments.find(function(a){return a.id===sel.value;}) || state.assignments.at(0), p = state.activePeriod;
+  const today = getTodayWeekdayMF();
   if (!assign.scores) assign.scores = {};
 
-    if (assign.autoType) {
+  if (assign.autoType) {
     document.getElementById("rubricGradingList").innerHTML = state.rosters[p].students.map(function(s) {
       const gr = getStudentGradeNum(p, s);
       const fit = (state.fitness && state.fitness[s.id]) || {};
       const grun = (state.gradedRuns && state.gradedRuns[s.id]) || {};
+      const isAbsent = getStudentWeekRecord(p, s.id).days[today] === "Absent";
+      const rowStyle = isAbsent ? ' style="opacity:0.48;background:#f1f5f9;"' : '';
+      const absTag = isAbsent ? ' <span style="color:var(--red);font-size:0.72rem;font-weight:800;">(Absent)</span>' : '';
+
       let rawVal = null;
       if (assign.autoType === "mile") rawVal = grun.mile;
       else if (assign.autoType === "pacer") rawVal = grun.pacer;
@@ -1405,8 +1549,12 @@ function clearAutoGradedScore(autoType, sid) {
       } else {
         rawVal = fit[assign.autoType];
       }
+
       const sc = assign.scores[s.id];
       const hasScore = sc !== undefined && sc !== null;
+      const gotPRBonus = (assign.autoType === "mile" && grun.milePRBonus) || (assign.autoType === "pacer" && grun.pacerPRBonus);
+      const prTag = (hasScore && gotPRBonus) ? ' <span style="background:#eab308;color:#fff;font-size:0.68rem;font-weight:900;padding:1px 5px;border-radius:4px;">🏆 +PR Bump</span>' : '';
+
       const rawBadge = (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "")
         ? '<span style="color:var(--jets-blue);font-weight:700;font-size:0.78rem;margin-left:6px;">[' + gr + 'th Gr • Result: ' + rawVal + ']</span>'
         : '<span style="color:var(--muted);font-size:0.75rem;margin-left:6px;">[' + gr + 'th Gr • No score yet]</span>';
@@ -1414,15 +1562,19 @@ function clearAutoGradedScore(autoType, sid) {
         ? '<div class="score-pill" style="background:var(--green);color:#fff;">' + sc + '/' + assign.max + '</div>' +
           '<button type="button" class="btn btn-sm btn-outline" style="padding:3px 7px;font-size:0.72rem;" title="Undo Graded Score" onclick="clearAutoGradedScore(\'' + assign.autoType + '\',\'' + s.id + '\')">Undo</button>'
         : '<div class="score-pill" style="background:var(--jets-sky-light);color:var(--muted);">--/' + assign.max + '</div>';
-      return '<div class="student-row"><div class="s-info"><strong>#' + s.num + ' ' + s.name + '</strong>' + rawBadge + '</div><div class="s-actions">' + pillHtml + '</div></div>';
+      return '<div class="student-row"' + rowStyle + '><div class="s-info"><strong>#' + s.num + ' ' + s.name + '</strong>' + absTag + rawBadge + prTag + '</div><div class="s-actions">' + pillHtml + '</div></div>';
     }).join("");
     return;
   }
+
   const tiers = [{label:"Exceeds",mult:1},{label:"Meets",mult:0.85},{label:"Approaching",mult:0.70},{label:"Beginning",mult:0.55}];
   document.getElementById("rubricGradingList").innerHTML = state.rosters[p].students.map(function(s) {
     const sc = assign.scores[s.id];
+    const isAbsent = getStudentWeekRecord(p, s.id).days[today] === "Absent";
+    const rowStyle = isAbsent ? ' style="opacity:0.48;background:#f1f5f9;"' : '';
+    const absTag = isAbsent ? ' <span style="color:var(--red);font-size:0.72rem;font-weight:800;">(Absent)</span>' : '';
     const btns = tiers.map(function(t){ const pts = Math.round(assign.max*t.mult); return '<button class="btn btn-sm ' + (sc===pts?'btn-primary':'btn-outline') + '" onclick="setRubricScore(\'' + assign.id + '\',\'' + s.id + '\',' + pts + ')">' + t.label + ' (' + pts + ')</button>'; }).join("");
-    return '<div class="student-row"><div class="s-info"><strong>#' + s.num + ' ' + s.name + '</strong></div><div class="s-actions">' + btns + '</div></div>';
+    return '<div class="student-row"' + rowStyle + '><div class="s-info"><strong>#' + s.num + ' ' + s.name + '</strong>' + absTag + '</div><div class="s-actions">' + btns + '</div></div>';
   }).join("");
 }
 function setRubricScore(aid, sid, pts) { state.assignments.find(function(a){return a.id===aid;}).scores[sid] = pts; saveState(); renderRubricGrading(); }
