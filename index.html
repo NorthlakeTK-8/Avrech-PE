@@ -224,7 +224,7 @@
   </div>
 
   <div id="tab-teams" class="tab-pane">
-        <div class="card">
+    <div class="card">
       <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
       <h2><span>Random Student Number Picker</span><span id="rngProgressBadge" style="font-size:0.78rem;color:var(--jets-blue);font-weight:800;"></span></h2>
       <div class="rng-box">
@@ -236,14 +236,30 @@
         </div>
       </div>
     </div>
-      <div class="rng-box">
-        <div class="rng-number" id="rngNumber">--</div>
-        <div class="rng-student" id="rngStudent">Tap below to pick a present student</div>
-        <button class="btn btn-primary" style="margin-top:12px;" onclick="pickRandomStudent()">🎲 Pick Random Student</button>
-      </div>
-    </div>
     <div class="card">
-    <div class="card"><h2>Smart Team Generator (Present Only)</h2><div style="display:flex;gap:8px;margin-bottom:10px;"><select id="numTeamsSelect"><option value="2">2 Teams</option><option value="3">3 Teams</option><option value="4" selected>4 Teams</option><option value="6">6 Teams</option><option value="8">8 Teams</option></select><button class="btn btn-green" onclick="generateTeams()">⚡ Build Teams</button></div><div id="teamsOutput"></div></div>
+      <h2>Smart Team Generator (Present Only)</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr 110px auto;gap:8px;margin-bottom:10px;">
+        <select id="teamScopeSelect">
+          <option value="ACTIVE" selected>Active Period Only</option>
+          <option value="ALL_2_5">All Classes (Pr. 2–5)</option>
+        </select>
+        <select id="teamGenderSelect">
+          <option value="COED" selected>Coed (Balanced M/F)</option>
+          <option value="BOYS">Boys Game Only</option>
+          <option value="GIRLS">Girls Game Only</option>
+        </select>
+        <select id="numTeamsSelect">
+          <option value="2">2 Teams</option>
+          <option value="3">3 Teams</option>
+          <option value="4" selected>4 Teams</option>
+          <option value="6">6 Teams</option>
+          <option value="8">8 Teams</option>
+          <option value="10">10 Teams</option>
+        </select>
+        <button class="btn btn-green" onclick="generateTeams()">⚡ Build Teams</button>
+      </div>
+      <div id="teamsOutput"></div>
+    </div>
   </div>
   <div id="tab-fitness" class="tab-pane">
     <div class="card">
