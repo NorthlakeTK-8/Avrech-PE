@@ -1275,10 +1275,14 @@ function generateTeams() {
 }
 function renderFitness() {
   const p = state.activePeriod;
+  const today = getTodayWeekdayMF();
   document.getElementById("fitnessList").innerHTML = state.rosters[p].students.map(function(s) {
     const f = state.fitness[s.id] || { pushups:"", curlups:"", trunk:"", sitreachL:"", sitreachR:"" };
-    return '<div class="fitness-row">' +
-      '<div style="font-weight:700;font-size:0.82rem;">#' + s.num + ' ' + s.name + '</div>' +
+    const isAbsent = getStudentWeekRecord(p, s.id).days[today] === "Absent";
+    const rowStyle = isAbsent ? ' style="opacity:0.48;background:#f1f5f9;"' : '';
+    const absTag = isAbsent ? ' <span style="color:var(--red);font-size:0.72rem;font-weight:800;">(Absent)</span>' : '';
+    return '<div class="fitness-row"' + rowStyle + '>' +
+      '<div style="font-weight:700;font-size:0.82rem;">#' + s.num + ' ' + s.name + absTag + '</div>' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.pushups||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'pushups\',this.value)">' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.curlups||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'curlups\',this.value)">' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.trunk||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'trunk\',this.value)">' +
