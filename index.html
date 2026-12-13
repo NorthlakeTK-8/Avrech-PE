@@ -1365,10 +1365,67 @@ function resetRandomPickerPool() {
   updateRngProgressBadge();
 }
 function generateTeams() {
-  const p = state.activePeriod, today = getTodayWeekdayMF(), cnt = Number(document.getElementById("numTeamsSelect").value), pres = state.rosters[p].students.filter(function(s){return getStudentWeekRecord(p, s.id).days[today] !== "Absent";}).slice();
-  for (let i = pres.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); const tmp = pres.at(i); pres.splice(i,1,pres.at(j)); pres.splice(j,1,tmp); }
-  const teams = Array.from({length:cnt}, function(){return [];}); pres.forEach(function(s, i){ teams.at(i%cnt).push(s); });
-  document.getElementById("teamsOutput").innerHTML = teams.map(function(t, idx){ return '<div style="background:var(--jets-sky-light);border:1px solid var(--jets-sky);border-radius:8px;padding:10px;margin-bottom:8px;"><strong style="color:var(--jets-navy);">Team ' + (idx+1) + ' (' + t.length + ')</strong><div style="font-size:0.82rem;margin-top:4px;">' + t.map(function(s){return "#"+s.num+" "+s.name;}).join(" • ") + '</div></div>'; }).join("");
+  const scope = document.getElementById("teamScopeSelect").value;
+  const genderMode = document.getElementById("teamGenderSelect").value;
+  const cnt = Number(document.getElementById("numTeamsSelect").value);
+  const today = getTodayWeekdayMF();
+  const periods = scope === "ALL_2_5" ? ["2", "3", "4", "5"] : [state.activePeriod];
+
+  let pool = [];
+  periods.forEach(function(p) {
+    if (!state.rosters[p] || !state.rosters[p].students) return;
+    state.rosters[p].students.forEach(function(s) {
+      if (getStudentWeekRecord(p, s.id).days[today] === "Absent") return;
+      const g = s.gender || STUDENT_GENDER_MAP[String(s.id)] || "U";
+      if (genderMode === "BOYS" && g !== "M") return;
+      if (genderMode === "GIRLS" && g !== "F") return;
+      pool.push(Object.assign({}, s, { _period: p, _gender: g }));
+    });
+  });
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  const teams = Array.from({ length: cnt }, function() { return []; });
+  if (genderMode === "COED") {
+    const boys = shuffle(pool.filter(function(s) { return s._gender === "M"; }));
+    const girls = shuffle(pool.filter(function(s) { return s._gender === "F"; }));
+    const other = shuffle(pool.filter(function(s) { return s._gender !== "M" && s._gender !== "F"; }));
+    let idx = 0;
+    boys.concat(girls, other).forEach(function(s) {
+      teams[idx % cnt].push(s);
+      idx++;
+    });
+  } else {
+    shuffle(pool).forEach(function(s, i) {
+      teams[i % cnt].push(s);
+    });
+  }
+
+  if (!pool.length) {
+    document.getElementById("teamsOutput").innerHTML = '<p style="font-size:0.82rem;color:var(--muted);">No present students match that filter.</p>';
+    return;
+  }
+
+  document.getElementById("teamsOutput").innerHTML = teams.map(function(t, idx) {
+    const labelPrefix = scope === "ALL_2_5" ? "P" : "#";
+    return '<div style="background:var(--jets-sky-light);border:1px solid var(--jets-sky);border-radius:8px;padding:10px;margin-bottom:8px;">' +
+      '<strong style="color:var(--jets-navy);">Team ' + (idx + 1) + ' (' + t.length + ')</strong>' +
+      '<div style="font-size:0.82rem;margin-top:4px;">' +
+        t.map(function(s) {
+          const tag = scope === "ALL_2_5" ? ("P" + s._period + " #" + s.num) : ("#" + s.num);
+          return tag + " " + s.name;
+        }).join(" • ") +
+      '</div>' +
+    '</div>';
+  }).join("");
 }
 function renderFitness() {
   const p = state.activePeriod;
