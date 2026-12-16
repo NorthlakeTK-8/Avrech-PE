@@ -164,10 +164,10 @@
       <div class="form-group"><label>Restore From Automatic Daily Snapshot (Last 7 Days):</label><div style="display:flex;gap:6px;"><select id="snapshotSelect"></select><button class="btn btn-outline btn-sm" onclick="restoreSnapshot()">Restore</button></div></div>
     </div>
     <div class="card">
-      <h2>School Logo & Aeries Roster CSV</h2>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div><label style="font-size:0.75rem;font-weight:700;color:var(--jets-silver);display:block;margin-bottom:4px;">Upload Jets Logo:</label><input type="file" accept="image/*" onchange="handleLogoUpload(event)"></div>
-        <div><label style="font-size:0.75rem;font-weight:700;color:var(--jets-silver);display:block;margin-bottom:4px;">Update Roster (Aeries CSV):</label><input type="file" accept=".csv" onchange="handleAeriesCSV(event)"></div>
+          <h2>School Logo & Aeries Class List</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><label style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:4px;">Upload Jets Logo:</label><input type="file" accept="image/*" onchange="handleLogoUpload(event)"></div>
+        <div><label style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:4px;">Update Class List by Section (CSV/TXT):</label><input type="file" accept=".csv,.txt" onchange="handleAeriesCSV(event)"></div>
       </div>
     </div>
   </div>
@@ -1999,26 +1999,49 @@ function handleAeriesCSV(e) {
       }
       cols.push(cur.trim());
 
-      // Detect Aeries section header like "Per2 9:07AM-10:05AM"
-      const perMatch = (cols[0] || "").match(/^Per\s*([2-6])\b/i);
-      if (perMatch) {
-        targetPeriod = perMatch[1];
+      // Detect "Class List by Section" header ("Section:,503,Period:,Per2...")
+      const perColB = cols.find(function(c) { return /^Per\s*([2-6])$/i.test(c); });
+      if (perColB && (cols[0] || "").toLowerCase().startsWith("section")) {
+        targetPeriod = perColB.match(/^Per\s*([2-6])$/i)[1];
         if (!parsedByPeriod[targetPeriod]) parsedByPeriod[targetPeriod] = [];
         return;
       }
 
-      // Detect student row: col[0] = roster #, col[1] = 9-digit Student ID, col[4] = Student Name, col[7] = Grade
-      const numMatch = (cols[0] || "").match(/^\d{1,2}$/);
-      const idVal = (cols[1] || "").trim();
-      const rawName = (cols[4] || "").trim();
-      const gradeVal = (cols[7] || "").trim();
+      // Also support "Attendance Class Roster" header ("Per2 9:07AM-10:05AM")
+      const perMatchA = (cols[0] || "").match(/^Per\s*([2-6])\b/i);
+      if (perMatchA) {
+        targetPeriod = perMatchA[1];
+        if (!parsedByPeriod[targetPeriod]) parsedByPeriod[targetPeriod] = [];
+        return;
+      }
 
-      if (targetPeriod && numMatch && /^\d{6,}$/.test(idVal) && rawName) {
+      if (!targetPeriod) return;
+
+      // Parse "Class List by Section" student row: col[0] = 9-digit Stu Id, col[4] = Student Name, col[11] = Grade, col[14] = Gndr
+      if (/^\d{6,}$/.test(cols[0] || "") && cols[4]) {
+        const idVal = cols[0].trim();
+        const nextNum = String(parsedByPeriod[targetPeriod].length + 1).padStart(2, "0");
+        const gndrVal = (cols[14] || "").toUpperCase();
+        parsedByPeriod[targetPeriod].push({
+          num: nextNum,
+          id: idVal,
+          name: cols[4].trim(),
+          gr: (cols[11] || "").trim(),
+          gender: (gndrVal === "M" || gndrVal === "F") ? gndrVal : ((typeof STUDENT_GENDER_MAP !== "undefined" ? STUDENT_GENDER_MAP[idVal] : "") || "")
+        });
+        totalImported++;
+        return;
+      }
+
+      // Also support "Attendance Class Roster" student row
+      if (/^\d{1,2}$/.test(cols[0] || "") && /^\d{6,}$/.test(cols[1] || "") && cols[4]) {
+        const idVal = cols[1].trim();
         parsedByPeriod[targetPeriod].push({
           num: cols[0].padStart(2, "0"),
           id: idVal,
-          name: rawName,
-          gr: gradeVal
+          name: cols[4].trim(),
+          gr: (cols[7] || "").trim(),
+          gender: (typeof STUDENT_GENDER_MAP !== "undefined" ? STUDENT_GENDER_MAP[idVal] : "") || ""
         });
         totalImported++;
       }
@@ -2026,7 +2049,7 @@ function handleAeriesCSV(e) {
 
     const updatedPeriods = Object.keys(parsedByPeriod).filter(function(p) { return parsedByPeriod[p].length > 0; });
     if (!updatedPeriods.length) {
-      alert("Could not find student rows in that CSV.");
+      alert("Could not find student rows. Make sure you exported 'Class List by Section' from Aeries.");
       e.target.value = "";
       return;
     }
@@ -2040,7 +2063,7 @@ function handleAeriesCSV(e) {
       });
       saveState();
       refreshAll();
-      alert("Rosters updated successfully for " + summary + "!");
+      alert("Class lists & genders updated successfully for " + summary + "!");
     }
     e.target.value = "";
   };
