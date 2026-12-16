@@ -197,7 +197,7 @@
             <option value="6">6 Laps</option>
             <option value="8">8 Laps (2 Mile)</option>
           </select>
-          <select id="timerModeSelect" style="width:auto;padding:4px 8px;font-size:0.78rem;">
+                   <select id="timerModeSelect" onchange="handleTimerModeChange()" style="width:auto;padding:4px 8px;font-size:0.78rem;">
             <option value="mile">Mile Run (PR)</option>
             <option value="pacer">PACER Laps (PR)</option>
           </select>
@@ -411,7 +411,7 @@
 <div class="modal-backdrop" id="manualTimeModal">
   <div class="modal">
     <h3 id="manualTimeTitle">Enter Finish Time</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+    <div id="manualMileFields" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
       <div class="form-group">
         <label>Minutes:</label>
         <input type="number" id="manualMinInput" min="0" max="59" placeholder="e.g., 7">
@@ -421,9 +421,15 @@
         <input type="number" id="manualSecInput" min="0" max="59" step="0.1" placeholder="e.g., 24">
       </div>
     </div>
+    <div id="manualPacerFields" style="display:none;">
+      <div class="form-group">
+        <label>Completed PACER Laps:</label>
+        <input type="number" id="manualPacerInput" min="0" max="300" placeholder="e.g., 45">
+      </div>
+    </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-outline" onclick="closeModal('manualTimeModal')">Cancel</button>
-      <button type="button" class="btn btn-green" onclick="saveManualRunnerTime()">Save Finish Time</button>
+      <button type="button" class="btn btn-green" id="manualSaveBtn" onclick="saveManualRunnerTime()">Save Finish Time</button>
     </div>
   </div>
 </div>
@@ -1009,45 +1015,79 @@ function undoRunnerLap(sid) {
 
 var manualTimeStudentId = null;
 
+function handleTimerModeChange() {
+  const mode = document.getElementById("timerModeSelect").value;
+  const targetSel = document.getElementById("targetLapsSelect");
+  if (targetSel) {
+    targetSel.value = mode === "pacer" ? "0" : "4";
+  }
+  renderRunnerGrid();
+}
 function openManualTimeModal(sid) {
   const p = state.activePeriod;
   const st = state.rosters[p].students.find(function(x) { return x.id === sid; });
   if (!st) return;
   manualTimeStudentId = sid;
-  document.getElementById("manualTimeTitle").textContent = "Finish Time: #" + st.num + " " + st.name;
-
-  // Pre-fill if they already have a recorded time
-  const existing = lastLapTimes[sid] || "";
-  if (existing.includes(":")) {
-    const parts = existing.split(":");
-    document.getElementById("manualMinInput").value = parseInt(parts[0], 10) || 0;
-    document.getElementById("manualSecInput").value = parseFloat(parts[1]) || 0;
+  const mode = document.getElementById("timerModeSelect").value;
+  const mileFields = document.getElementById("manualMileFields");
+  const pacerFields = document.getElementById("manualPacerFields");
+  const saveBtn = document.getElementById("manualSaveBtn");
+  if (mode === "pacer") {
+    document.getElementById("manualTimeTitle").textContent = "PACER Laps: #" + st.num + " " + st.name;
+    mileFields.style.display = "none";
+    pacerFields.style.display = "block";
+    saveBtn.textContent = "Save Laps";
+    document.getElementById("manualPacerInput").value = lapCounts[sid] || "";
+    document.getElementById("manualTimeModal").classList.add("open");
+    setTimeout(function() { document.getElementById("manualPacerInput").focus(); }, 50);
   } else {
-    document.getElementById("manualMinInput").value = "";
-    document.getElementById("manualSecInput").value = "";
+    document.getElementById("manualTimeTitle").textContent = "Finish Time: #" + st.num + " " + st.name;
+    mileFields.style.display = "grid";
+    pacerFields.style.display = "none";
+    saveBtn.textContent = "Save Finish Time";
+    const existing = lastLapTimes[sid] || "";
+    if (existing.includes(":")) {
+      const parts = existing.split(":");
+      document.getElementById("manualMinInput").value = parseInt(parts[0], 10) || 0;
+      document.getElementById("manualSecInput").value = parseFloat(parts[1]) || 0;
+    } else {
+      document.getElementById("manualMinInput").value = "";
+      document.getElementById("manualSecInput").value = "";
+    }
+    document.getElementById("manualTimeModal").classList.add("open");
+    setTimeout(function() { document.getElementById("manualMinInput").focus(); }, 50);
   }
-  document.getElementById("manualTimeModal").classList.add("open");
-  setTimeout(function() { document.getElementById("manualMinInput").focus(); }, 50);
 }
-
 function saveManualRunnerTime() {
   if (!manualTimeStudentId) return;
-  const mins = Math.max(0, parseInt(document.getElementById("manualMinInput").value, 10) || 0);
-  const secs = Math.max(0, parseFloat(document.getElementById("manualSecInput").value) || 0);
-  const formatted = String(mins).padStart(2, "0") + ":" + secs.toFixed(1).padStart(4, "0");
-
-  const target = getTargetLaps();
-  const finalLapNum = target > 0 ? target : ((lapCounts[manualTimeStudentId] || 0) + 1);
-  if (!lapTimeHistory[manualTimeStudentId]) lapTimeHistory[manualTimeStudentId] = [];
-  lapTimeHistory[manualTimeStudentId].push(formatted);
-  lapCounts[manualTimeStudentId] = finalLapNum;
-  lastLapTimes[manualTimeStudentId] = formatted;
-
+  const mode = document.getElementById("timerModeSelect").value;
+  if (mode === "pacer") {
+    const laps = Math.max(0, parseInt(document.getElementById("manualPacerInput").value, 10) || 0);
+    const t = formatSW(swElapsed);
+    lapCounts[manualTimeStudentId] = laps;
+    if (laps > 0) {
+      if (!lapTimeHistory[manualTimeStudentId]) lapTimeHistory[manualTimeStudentId] = [];
+      lapTimeHistory[manualTimeStudentId].push(t);
+      lastLapTimes[manualTimeStudentId] = t;
+    } else {
+      lapTimeHistory[manualTimeStudentId] = [];
+      lastLapTimes[manualTimeStudentId] = "";
+    }
+  } else {
+    const mins = Math.max(0, parseInt(document.getElementById("manualMinInput").value, 10) || 0);
+    const secs = Math.max(0, parseFloat(document.getElementById("manualSecInput").value) || 0);
+    const formatted = String(mins).padStart(2, "0") + ":" + secs.toFixed(1).padStart(4, "0");
+    const target = getTargetLaps();
+    const finalLapNum = target > 0 ? target : ((lapCounts[manualTimeStudentId] || 0) + 1);
+    if (!lapTimeHistory[manualTimeStudentId]) lapTimeHistory[manualTimeStudentId] = [];
+    lapTimeHistory[manualTimeStudentId].push(formatted);
+    lapCounts[manualTimeStudentId] = finalLapNum;
+    lastLapTimes[manualTimeStudentId] = formatted;
+  }
   manualTimeStudentId = null;
   closeModal("manualTimeModal");
   renderRunnerGrid();
 }
-
 function renderRunnerGrid() {
   const p = state.activePeriod;
   const target = getTargetLaps();
@@ -1091,10 +1131,10 @@ function renderRunnerGrid() {
     }
 
     const prBadge = isNewPR ? ' <span style="background:#eab308;color:#fff;font-size:0.66rem;font-weight:900;padding:1px 5px;border-radius:4px;">🏆 NEW PR!</span>' : '';
+       const manualBtnLabel = document.getElementById("timerModeSelect").value === "pacer" ? "⏱ Laps" : "⏱ Time";
     const undoBtnHtml = (!isAbsent && laps > 0)
       ? '<button type="button" class="pr-edit-btn" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b;" onclick="undoRunnerLap(\'' + s.id + '\')">↩ -1</button>'
       : '';
-
     return '<div class="runner-card"' + cardStyle + '>' +
       '<div class="runner-tap-area" style="' + ((isAbsent || (isFinished && !selectedChuteId)) ? 'cursor:default;' : '') + '" onclick="' + (isAbsent ? '' : 'recordRunnerLap(\'' + s.id + '\')') + '">' +
         '<span class="r-name">#' + s.num + ' ' + s.name + prBadge + '</span>' +
@@ -1104,7 +1144,7 @@ function renderRunnerGrid() {
         '<span>PR: <strong>' + (pr.mile||"--") + '</strong> / <strong>' + (pr.pacer||0) + 'p</strong></span>' +
         '<div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;">' +
           undoBtnHtml +
-          '<button type="button" class="pr-edit-btn" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;" onclick="openManualTimeModal(\'' + s.id + '\')">⏱ Time</button>' +
+          '<button type="button" class="pr-edit-btn" style="background:#fef3c7;border-color:#fcd34d;color:#92400e;" onclick="openManualTimeModal(\'' + s.id + '\')">' + manualBtnLabel + '</button>' +
           '<button type="button" class="pr-edit-btn" onclick="openPrEditModal(\'' + s.id + '\')">✎ PR</button>' +
         '</div>' +
       '</div>' +
