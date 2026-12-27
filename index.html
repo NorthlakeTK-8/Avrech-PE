@@ -264,10 +264,15 @@
   <div id="tab-fitness" class="tab-pane">
     <div class="card">
       <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
-      <h2>
+            <h2>
         <span>Fitness Testing Tracker</span>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-amber btn-sm" onclick="openPresidentialAwardsPrint()">🏅 Presidential Awards</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <select id="presAwardFilter" style="width:auto;padding:4px 8px;font-size:0.75rem;">
+            <option value="WINNERS" selected>🏆🥈 Pres & National</option>
+            <option value="PRES_ONLY">🏆 Presidential Only</option>
+            <option value="ALL">All (Incl. Participant)</option>
+          </select>
+          <button class="btn btn-amber btn-sm" onclick="openPresidentialAwardsPrint()">🏅 Print Awards</button>
           <button class="btn btn-primary btn-sm" onclick="exportFitnessCSV()">⬇ Export CSV</button>
         </div>
       </h2>
@@ -1551,17 +1556,20 @@ function renderFitness() {
 function openPresidentialAwardsPrint() {
   const p = state.activePeriod;
   const r = state.rosters[p];
+  const filterMode = (document.getElementById("presAwardFilter") && document.getElementById("presAwardFilter").value) || "WINNERS";
   const winners = [];
   r.students.forEach(function(s) {
     const tier = getPresidentialTier(p, s);
     if (!tier) return;
+    if (filterMode === "PRES_ONLY" && tier !== "Presidential") return;
+    if (filterMode === "WINNERS" && tier === "Participant") return;
     const cleanName = s.name.replace(/^\*+/, "").trim();
     const parts = cleanName.split(",");
     const displayName = parts.length === 2 ? (parts[1].trim() + " " + parts[0].trim()) : cleanName;
     winners.push({ name: displayName, tier: tier });
   });
   if (!winners.length) {
-    alert("No students in " + r.name + " have completed all 4 events yet (Mile or PACER + Push-Ups + Curl-Ups + Sit & Reach L/R).");
+    alert("No students in " + r.name + " match the selected award filter yet.");
     return;
   }
   const todayDate = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
