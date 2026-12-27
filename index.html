@@ -322,13 +322,22 @@
       <div id="lockerList" class="locker-grid"></div>
     </div>
         </div>
-  <div id="tab-archive" class="tab-pane">
-    <div class="card">
-      <h2><span>Weekly & Trimester Archive Search</span><button type="button" class="btn btn-primary btn-sm" onclick="exportArchiveCSV()">⬇ Export CSV</button></h2>
-      <div style="display:grid;grid-template-columns:130px 1fr;gap:6px;margin-bottom:8px;"><select id="archiveTriFilter" onchange="renderArchive()"><option value="ALL">All Trimesters</option><option value="T1">Trimester 1</option><option value="T2">Trimester 2</option><option value="T3">Trimester 3</option></select><input type="text" id="archiveSearch" placeholder="Search archived student or week..." oninput="renderArchive()"></div>
-      <div id="archiveList"></div>
-    </div>
-  </div>
+<div style="display:grid;grid-template-columns:125px 115px 1fr;gap:6px;margin-bottom:8px;">
+  <select id="archiveTriFilter" onchange="renderArchive()">
+    <option value="ALL">All Trimesters</option>
+    <option value="T1">Trimester 1</option>
+    <option value="T2">Trimester 2</option>
+    <option value="T3">Trimester 3</option>
+  </select>
+  <select id="archivePeriodFilter" onchange="renderArchive()">
+    <option value="ALL">All Periods</option>
+    <option value="2">Period 2</option>
+    <option value="3">Period 3</option>
+    <option value="4">Period 4</option>
+    <option value="5">Period 5</option>
+    <option value="6">Period 6</option>
+  </select>
+  <input type="text" id="archiveSearch" placeholder="Search archived student or week..." oninput="renderArchive()">
 </div>
 
 <nav>
@@ -1902,6 +1911,15 @@ function deleteArchiveEntry(idx) {
 }
 function openArchiveWeekModal() { document.getElementById("archiveWeekLabel").value = "Week of " + new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}); document.getElementById("archiveModal").classList.add("open"); }
 
+function formatArchiveAttendance(daysObj) {
+  if (!daysObj) return "";
+  return WEEKDAYS_MF.filter(function(day) {
+    return daysObj[day] === "Absent" || daysObj[day] === "Tardy";
+  }).map(function(day) {
+    return day + ": " + daysObj[day];
+  }).join(", ");
+}
+
 function confirmArchiveWeek() {
   const lbl = document.getElementById("archiveWeekLabel").value.trim() || "Archived Week", tri = document.getElementById("archiveTrimester").value, dt = new Date().toLocaleDateString("en-US"), recs = [];
   if (!Array.isArray(state.archive)) state.archive = [];
@@ -1934,9 +1952,17 @@ function confirmArchiveWeek() {
           assessments.push({ name: shortName, pts: a.scores[s.id], max: a.max, raw: rawVal });
         }
       });
-      if (r.deductions.length || r.minga.length || (r.notes && r.notes.trim()) || assessments.length || sc < 50) {
-        recs.push({ period: p, student: s.name, id: s.id, score: sc, deductions: r.deductions, minga: r.minga, notes: r.notes || "", assessments: assessments });
-      }
+      recs.push({
+        period: p,
+        student: s.name,
+        id: s.id,
+        score: sc,
+        days: Object.assign({}, r.days || {}),
+        deductions: r.deductions,
+        minga: r.minga,
+        notes: r.notes || "",
+        assessments: assessments
+      });
     });
   });
   state.archive.unshift({ label: lbl, trimester: tri, date: dt, records: recs });
@@ -1949,70 +1975,113 @@ function confirmArchiveWeek() {
   saveState();
   closeModal("archiveModal");
   refreshAll();
-  alert("Week, fitness data, and assessment scores archived & cleared! Weekly points reset to 50/50.");
+  alert("Week, attendance, fitness data, and assessment scores archived & cleared! Weekly points reset to 50/50.");
 }
+
 function renderArchive() {
-  const tri = document.getElementById("archiveTriFilter").value, q = document.getElementById("archiveSearch").value.toLowerCase();
+  const tri = document.getElementById("archiveTriFilter").value;
+  const per = document.getElementById("archivePeriodFilter").value;
+  const q = document.getElementById("archiveSearch").value.toLowerCase();
+
   const filt = (state.archive || [])
     .map(function(a, idx) { return Object.assign({}, a, { origIdx: idx }); })
-    .filter(function(a){ const recs = a.records || []; return (tri==="ALL"||a.trimester===tri) && (a.label.toLowerCase().includes(q)||a.date.includes(q)||recs.some(function(r){return r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q);})); });
-  document.getElementById("archiveList").innerHTML = filt.map(function(a){
+    .filter(function(a) {
+      if (tri !== "ALL" && a.trimester !== tri) return false;
+      const recs = a.records || [];
+      const weekMatchesText = a.label.toLowerCase().includes(q) || a.date.includes(q);
+      return recs.some(function(r) {
+        const periodOk = (per === "ALL") || (String(r.period) === per);
+        const textOk = !q || weekMatchesText || r.student.toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q);
+        return periodOk && textOk;
+      });
+    });
+
+  document.getElementById("archiveList").innerHTML = filt.map(function(a) {
     const recs = a.records || [];
-    const rHtml = recs.filter(function(r){return !q||r.student.toLowerCase().includes(q)||(r.notes||"").toLowerCase().includes(q)||a.label.toLowerCase().includes(q);}).map(function(r){
+    const weekMatchesText = a.label.toLowerCase().includes(q) || a.date.includes(q);
+    const matchingRecs = recs.filter(function(r) {
+      const periodOk = (per === "ALL") || (String(r.period) === per);
+      const textOk = !q || weekMatchesText || r.student.toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q);
+      return periodOk && textOk;
+    });
+
+    const rHtml = matchingRecs.map(function(r) {
+      const attStr = formatArchiveAttendance(r.days);
+      const attHtml = attStr
+        ? ' <span style="color:var(--red);font-weight:700;">[Attendance: ' + attStr + ']</span>'
+        : '';
       const assessStr = (r.assessments && r.assessments.length)
-        ? ' <span style="color:var(--green);font-weight:700;">[' + r.assessments.map(function(as){
+        ? ' <span style="color:var(--green);font-weight:700;">[' + r.assessments.map(function(as) {
             const rawText = as.raw ? ' (' + as.raw + ')' : '';
             return as.name + ': ' + as.pts + '/' + as.max + rawText;
           }).join(', ') + ']</span>'
         : '';
-      return '<div style="padding:4px 0;border-top:1px dashed var(--jets-silver);"><b>Pr.' + r.period + ' ' + r.student + '</b> (' + r.score + '/50): ' +
-        (r.deductions||[]).map(function(d){return '[-'+d.pts+' '+d.reason+': '+d.notes+']';}).join(" ") + ' ' +
-        (r.minga||[]).map(function(m){return '[Minga '+(m.type==='pos'?'✔':'🚩')+': '+m.notes+']';}).join(" ") +
+      return '<div style="padding:4px 0;border-top:1px dashed var(--jets-silver);"><b>Pr.' + r.period + ' ' + r.student + '</b> (' + r.score + '/50):' +
+        attHtml + ' ' +
+        (r.deductions || []).map(function(d) { return '[-' + d.pts + ' ' + d.reason + ': ' + d.notes + ']'; }).join(" ") + ' ' +
+        (r.minga || []).map(function(m) { return '[Minga ' + (m.type === 'pos' ? '✔' : '🚩') + ': ' + m.notes + ']'; }).join(" ") +
         assessStr +
         (r.notes ? ' <span style="color:var(--jets-navy);font-weight:700;">[Note: ' + r.notes + ']</span>' : '') +
       '</div>';
-    }).join("") || "All students earned 50/50.";
+    }).join("") || "No records matching filter.";
+
+    const periodBadge = per !== "ALL" ? ' • <span style="color:var(--jets-navy);font-weight:700;">Period ' + per + ' (' + matchingRecs.length + ')</span>' : '';
     return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--jets-sky-light);">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-        '<div><strong>' + a.label + '</strong> • <span style="color:var(--jets-blue);font-weight:700;">' + a.trimester + '</span> (' + a.date + ')</div>' +
+        '<div><strong>' + a.label + '</strong> • <span style="color:var(--jets-blue);font-weight:700;">' + a.trimester + '</span> (' + a.date + ')' + periodBadge + '</div>' +
         '<button type="button" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:0.7rem;" title="Delete Archive" onclick="deleteArchiveEntry(' + a.origIdx + ')">✕</button>' +
       '</div>' +
       '<div style="font-size:0.78rem;margin-top:6px;">' + rHtml + '</div>' +
     '</div>';
   }).join("") || '<p style="font-size:0.8rem;color:var(--muted);">No archived weeks matching filter.</p>';
 }
+
 function exportArchiveCSV() {
   const tri = document.getElementById("archiveTriFilter").value;
+  const per = document.getElementById("archivePeriodFilter").value;
   const q = document.getElementById("archiveSearch").value.toLowerCase();
+
   const filt = (state.archive || []).filter(function(a) {
+    if (tri !== "ALL" && a.trimester !== tri) return false;
     const recs = a.records || [];
-    return (tri === "ALL" || a.trimester === tri) && (a.label.toLowerCase().includes(q) || a.date.includes(q) || recs.some(function(r) { return r.student.toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q); }));
+    const weekMatchesText = a.label.toLowerCase().includes(q) || a.date.includes(q);
+    return recs.some(function(r) {
+      const periodOk = (per === "ALL") || (String(r.period) === per);
+      const textOk = !q || weekMatchesText || r.student.toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q);
+      return periodOk && textOk;
+    });
   });
+
   if (!filt.length) { alert("No archived weeks matching current filter to export."); return; }
-  const rows = [["Trimester", "Week Label", "Archive Date", "Period", "Student ID", "Student Name", "Weekly Score (/50)", "Assessments / Rubrics (Score & Data)", "Deductions", "Minga Log", "Teacher Notes"]];
+
+  const rows = [["Trimester", "Week Label", "Archive Date", "Period", "Student ID", "Student Name", "Weekly Score (/50)", "Attendance (Absent/Tardy)", "Assessments / Rubrics (Score & Data)", "Deductions", "Minga Log", "Teacher Notes"]];
   filt.forEach(function(a) {
     const recs = a.records || [];
-    if (!recs.length) {
-      rows.push([a.trimester, a.label, a.date, "ALL", "", "All students earned 50/50", 50, "", "", "", ""]);
-    } else {
-      recs.forEach(function(r) {
-        if (q && !r.student.toLowerCase().includes(q) && !(r.notes || "").toLowerCase().includes(q) && !a.label.toLowerCase().includes(q)) return;
-        const assess = (r.assessments || []).map(function(as) {
-          const rawText = as.raw ? " (" + as.raw + ")" : "";
-          return as.name + ": " + as.pts + "/" + as.max + rawText;
-        }).join("; ");
-        const deds = (r.deductions || []).map(function(d) { return "-" + d.pts + " " + d.reason + (d.notes ? " (" + d.notes + ")" : ""); }).join("; ");
-        const mingas = (r.minga || []).map(function(m) { return (m.type === "pos" ? "Positive" : "Flag") + (m.notes ? ": " + m.notes : ""); }).join("; ");
-        rows.push([a.trimester, a.label, a.date, "Pr." + r.period, r.id, r.student, r.score, assess, deds, mingas, r.notes || ""]);
-      });
-    }
+    const weekMatchesText = a.label.toLowerCase().includes(q) || a.date.includes(q);
+    recs.forEach(function(r) {
+      const periodOk = (per === "ALL") || (String(r.period) === per);
+      const textOk = !q || weekMatchesText || r.student.toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q);
+      if (!periodOk || !textOk) return;
+
+      const att = formatArchiveAttendance(r.days);
+      const assess = (r.assessments || []).map(function(as) {
+        const rawText = as.raw ? " (" + as.raw + ")" : "";
+        return as.name + ": " + as.pts + "/" + as.max + rawText;
+      }).join("; ");
+      const deds = (r.deductions || []).map(function(d) { return "-" + d.pts + " " + d.reason + (d.notes ? " (" + d.notes + ")" : ""); }).join("; ");
+      const mingas = (r.minga || []).map(function(m) { return (m.type === "pos" ? "Positive" : "Flag") + (m.notes ? ": " + m.notes : ""); }).join("; ");
+      rows.push([a.trimester, a.label, a.date, "Pr." + r.period, r.id, r.student, r.score, att, assess, deds, mingas, r.notes || ""]);
+    });
   });
+
   const csv = rows.map(function(r) {
     return r.map(function(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
   }).join("\n");
+
+  const perTag = per === "ALL" ? "AllPeriods" : ("Per" + per);
   const a = document.createElement("a");
   a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
-  a.download = "Northlake_PE_Archive_" + tri + "_" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.download = "Northlake_PE_Archive_" + tri + "_" + perTag + "_" + new Date().toISOString().slice(0, 10) + ".csv";
   a.click();
 }
 function exportFullBackup() { downloadFile(JSON.stringify(state, null, 2), "Northlake_PE_Backup_" + new Date().toISOString().slice(0,10) + ".json", "application/json"); }
