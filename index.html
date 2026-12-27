@@ -583,19 +583,6 @@ function formatSlotTime(slot) {
   return fmt(slot.startH, slot.startM) + "-" + fmt(slot.endH, slot.endM);
 }
 
-function isWednesdaySchedule() {
-  return state.scheduleOverride === "WED" || (state.scheduleOverride === "AUTO" && new Date().getDay() === 3);
-}
-
-function formatSlotTime(slot) {
-  function fmt(h, m) {
-    const suffix = h >= 12 ? "PM" : "AM";
-    const hr = h > 12 ? h - 12 : (h === 0 ? 12 : h);
-    return hr + ":" + String(m).padStart(2, "0") + suffix;
-  }
-  return fmt(slot.startH, slot.startM) + "-" + fmt(slot.endH, slot.endM);
-}
-
 function toggleScheduleMode() {
   const o = ["AUTO", "REGULAR", "WED"];
   state.scheduleOverride = o.at((o.indexOf(state.scheduleOverride) + 1) % 3);
@@ -642,7 +629,6 @@ function selectPeriod(p) {
   refreshAll();
 }
 
-function getStudentWeekRecord(p, sid) { if (!state.weeklyData[p]) state.weeklyData[p] = {}; if (!state.weeklyData[p][sid]) state.weeklyData[p][sid] = { absent:false, deductions:[], minga:[] }; return state.weeklyData[p][sid]; }
 function getStudentWeeklyScore(p, sid) { return Math.max(0, 50 - getStudentWeekRecord(p, sid).deductions.reduce(function(sum, d){ return sum + Number(d.pts); }, 0)); }
 
 function renderHome() {
