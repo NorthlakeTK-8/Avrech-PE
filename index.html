@@ -319,28 +319,38 @@
         </select>
         <input type="text" id="lockerSearch" placeholder="Search student, locker #, or combo..." oninput="renderLockers()">
       </div>
-      <div id="lockerList" class="locker-grid"></div>
+         <div id="lockerList" class="locker-grid"></div>
     </div>
-        </div>
-<div style="display:grid;grid-template-columns:125px 115px 1fr;gap:6px;margin-bottom:8px;">
-  <select id="archiveTriFilter" onchange="renderArchive()">
-    <option value="ALL">All Trimesters</option>
-    <option value="T1">Trimester 1</option>
-    <option value="T2">Trimester 2</option>
-    <option value="T3">Trimester 3</option>
-  </select>
-  <select id="archivePeriodFilter" onchange="renderArchive()">
-    <option value="ALL">All Periods</option>
-    <option value="2">Period 2</option>
-    <option value="3">Period 3</option>
-    <option value="4">Period 4</option>
-    <option value="5">Period 5</option>
-    <option value="6">Period 6</option>
-  </select>
-  <input type="text" id="archiveSearch" placeholder="Search archived student or week..." oninput="renderArchive()">
+  </div>
+  <div id="tab-archive" class="tab-pane">
+    <div class="card">
+      <h2>
+        <span>Archived Weeks</span>
+        <button class="btn btn-primary btn-sm" onclick="exportArchiveCSV()">⬇ Export CSV</button>
+      </h2>
+      <div style="display:grid;grid-template-columns:125px 115px 1fr;gap:6px;margin-bottom:8px;">
+        <select id="archiveTriFilter" onchange="renderArchive()">
+          <option value="ALL">All Trimesters</option>
+          <option value="T1">Trimester 1</option>
+          <option value="T2">Trimester 2</option>
+          <option value="T3">Trimester 3</option>
+        </select>
+        <select id="archivePeriodFilter" onchange="renderArchive()">
+          <option value="ALL">All Periods</option>
+          <option value="2">Period 2</option>
+          <option value="3">Period 3</option>
+          <option value="4">Period 4</option>
+          <option value="5">Period 5</option>
+          <option value="6">Period 6</option>
+        </select>
+        <input type="text" id="archiveSearch" placeholder="Search archived student or week..." oninput="renderArchive()">
+      </div>
+      <div id="archiveList"></div>
+    </div>
+  </div>
 </div>
-
 <nav>
+
   <button class="active" onclick="switchTab('home', this)"><span class="icon">🏠</span>Home</button>
   <button onclick="switchTab('points', this)"><span class="icon">✅</span>Attendance</button>
   <button onclick="switchTab('timer', this)"><span class="icon">⏱️</span>Timer</button>
