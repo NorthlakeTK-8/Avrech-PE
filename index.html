@@ -264,7 +264,13 @@
   <div id="tab-fitness" class="tab-pane">
     <div class="card">
       <div class="period-grid sync-period-grid" style="margin-bottom:12px;"></div>
-      <h2><span>Fitness Testing Tracker</span><button class="btn btn-primary btn-sm" onclick="exportFitnessCSV()">⬇ Export CSV</button></h2>
+      <h2>
+        <span>Fitness Testing Tracker</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-amber btn-sm" onclick="openPresidentialAwardsPrint()">🏅 Presidential Awards</button>
+          <button class="btn btn-primary btn-sm" onclick="exportFitnessCSV()">⬇ Export CSV</button>
+        </div>
+      </h2>
       <div class="fitness-row" style="font-weight:800;color:var(--jets-navy);border-bottom:2px solid var(--jets-navy);"><div>Student</div><div style="text-align:center;">Push-Ups</div><div style="text-align:center;">Curl-Ups</div><div style="text-align:center;">Trunk Lift</div><div style="text-align:center;">Sit & Reach (L / R)</div></div>
       <div id="fitnessList"></div>
     </div>
@@ -1472,6 +1478,46 @@ function generateTeams() {
     '</div>';
   }).join("");
 }
+function getPresidentialTier(p, s) {
+  const gr = getStudentGradeNum(p, s); // 7 (~13 yrs) or 8 (~14 yrs)
+  const g = s.gender || STUDENT_GENDER_MAP[String(s.id)] || "M";
+  const isBoy = (g === "M" || g === "Boys");
+  const fit = (state.fitness && state.fitness[s.id]) || {};
+  const pr = (state.prs && state.prs[s.id]) || {};
+  const grun = (state.gradedRuns && state.gradedRuns[s.id]) || {};
+
+  // Use best available Mile (seconds) or PACER (laps)
+  const mileCandidates = [parseMileSeconds(grun.mile), parseMileSeconds(pr.mile)].filter(function(x) { return x && x > 0; });
+  const bestMileSec = mileCandidates.length ? Math.min.apply(null, mileCandidates) : null;
+  const bestPacer = Math.max(Number(grun.pacer || 0), Number(pr.pacer || 0));
+
+  const push = Number(fit.pushups || 0);
+  const curl = Number(fit.curlups || 0);
+  const srL = Number(fit.sitreachL || 0);
+  const srR = Number(fit.sitreachR || 0);
+  const minSR = (fit.sitreachL !== "" && fit.sitreachR !== "" && fit.sitreachL != null && fit.sitreachR != null) ? Math.min(srL, srR) : 0;
+
+  // Check if student has completed all 4 core components (Cardio + Push-Ups + Curl-Ups + Sit & Reach)
+  const hasCardio = (bestMileSec !== null) || (bestPacer > 0);
+  if (!hasCardio || push <= 0 || curl <= 0 || minSR <= 0) return null;
+
+  // Official Presidential (85th %ile) & National (50th %ile) Standards (Inches for Sit & Reach)
+  const std = isBoy
+    ? (gr === 7
+        ? { pMile: 410, nMile: 486, pPacer: 55, nPacer: 41, pPush: 25, nPush: 16, pCurl: 48, nCurl: 39, pSR: 10.5, nSR: 8.5 }
+        : { pMile: 386, nMile: 464, pPacer: 64, nPacer: 48, pPush: 30, nPush: 20, pCurl: 51, nCurl: 42, pSR: 11.0, nSR: 9.0 })
+    : (gr === 7
+        ? { pMile: 493, nMile: 583, pPacer: 41, nPacer: 28, pPush: 16, nPush: 9,  pCurl: 41, nCurl: 32, pSR: 12.5, nSR: 10.5 }
+        : { pMile: 486, nMile: 575, pPacer: 44, nPacer: 30, pPush: 17, nPush: 9,  pCurl: 42, nCurl: 32, pSR: 12.5, nSR: 10.5 });
+
+  const presCardio = (bestMileSec !== null && bestMileSec <= std.pMile) || (bestPacer >= std.pPacer);
+  const natCardio  = (bestMileSec !== null && bestMileSec <= std.nMile) || (bestPacer >= std.nPacer);
+
+  if (presCardio && push >= std.pPush && curl >= std.pCurl && minSR >= std.pSR) return "Presidential";
+  if (natCardio  && push >= std.nPush && curl >= std.nCurl && minSR >= std.nSR) return "National";
+  return "Participant";
+}
+
 function renderFitness() {
   const p = state.activePeriod;
   const today = getTodayWeekdayMF();
@@ -1480,8 +1526,17 @@ function renderFitness() {
     const isAbsent = getStudentWeekRecord(p, s.id).days[today] === "Absent";
     const rowStyle = isAbsent ? ' style="opacity:0.48;background:#f1f5f9;"' : '';
     const absTag = isAbsent ? ' <span style="color:var(--red);font-size:0.72rem;font-weight:800;">(Absent)</span>' : '';
+    const tier = getPresidentialTier(p, s);
+    let badgeHtml = '';
+    if (tier === "Presidential") {
+      badgeHtml = '<div><span style="display:inline-block;margin-top:2px;background:#fef08a;color:#854d0e;border:1px solid #eab308;font-size:0.66rem;font-weight:900;padding:1px 6px;border-radius:10px;">🏆 Presidential</span></div>';
+    } else if (tier === "National") {
+      badgeHtml = '<div><span style="display:inline-block;margin-top:2px;background:#dbeafe;color:#1e40af;border:1px solid #60a5fa;font-size:0.66rem;font-weight:900;padding:1px 6px;border-radius:10px;">🥈 National</span></div>';
+    } else if (tier === "Participant") {
+      badgeHtml = '<div><span style="display:inline-block;margin-top:2px;background:#dcfce7;color:#166534;border:1px solid #4ade80;font-size:0.66rem;font-weight:800;padding:1px 6px;border-radius:10px;">⭐ Participant</span></div>';
+    }
     return '<div class="fitness-row"' + rowStyle + '>' +
-      '<div style="font-weight:700;font-size:0.82rem;">#' + s.num + ' ' + s.name + absTag + '</div>' +
+      '<div style="font-weight:700;font-size:0.82rem;">#' + s.num + ' ' + s.name + absTag + badgeHtml + '</div>' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.pushups||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'pushups\',this.value)">' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.curlups||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'curlups\',this.value)">' +
       '<input type="text" inputmode="decimal" onwheel="this.blur()" value="' + (f.trunk||"") + '" placeholder="-" onchange="updateFitness(\'' + s.id + '\',\'trunk\',this.value)">' +
@@ -1491,6 +1546,69 @@ function renderFitness() {
       '</div>' +
     '</div>';
   }).join("");
+}
+
+function openPresidentialAwardsPrint() {
+  const p = state.activePeriod;
+  const r = state.rosters[p];
+  const winners = [];
+  r.students.forEach(function(s) {
+    const tier = getPresidentialTier(p, s);
+    if (!tier) return;
+    const cleanName = s.name.replace(/^\*+/, "").trim();
+    const parts = cleanName.split(",");
+    const displayName = parts.length === 2 ? (parts[1].trim() + " " + parts[0].trim()) : cleanName;
+    winners.push({ name: displayName, tier: tier });
+  });
+  if (!winners.length) {
+    alert("No students in " + r.name + " have completed all 4 events yet (Mile or PACER + Push-Ups + Curl-Ups + Sit & Reach L/R).");
+    return;
+  }
+  const todayDate = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const logoSrc = state.customLogo || "jets-logo.png";
+  const pagesHtml = winners.map(function(w) {
+    const isPres = w.tier === "Presidential";
+    const isNat = w.tier === "National";
+    const accent = isPres ? "#b45309" : (isNat ? "#1d4ed8" : "#15803d");
+    const sealText = isPres ? "🏆 PRESIDENTIAL PHYSICAL FITNESS AWARD" : (isNat ? "🥈 NATIONAL PHYSICAL FITNESS AWARD" : "⭐ PRESIDENTIAL FITNESS PARTICIPANT AWARD");
+    const subDesc = isPres
+      ? "For achieving the 85th percentile or higher across all Presidential Physical Fitness Test events."
+      : (isNat ? "For achieving the 50th percentile or higher across all Presidential Physical Fitness Test events."
+               : "For demonstrating dedication, effort, and completing the Presidential Physical Fitness Test.");
+    return '<div class="cert-page">' +
+      '<div class="cert-border" style="border-color:' + accent + ';">' +
+        '<img src="' + logoSrc + '" class="cert-logo" onerror="this.style.display=\'none\'">' +
+        '<div class="cert-school">NORTHLAKE TK-8 • PHYSICAL EDUCATION</div>' +
+        '<div class="cert-badge" style="color:' + accent + ';border-color:' + accent + ';">' + sealText + '</div>' +
+        '<div class="cert-sub">This certificate is proudly presented to</div>' +
+        '<div class="cert-name">' + w.name + '</div>' +
+        '<div class="cert-desc">' + subDesc + '</div>' +
+        '<div class="cert-sigs">' +
+          '<div><div class="sig-line">Mr. Avrech</div><div class="sig-label">Physical Education Teacher</div></div>' +
+          '<div><div class="sig-line">' + todayDate + '</div><div class="sig-label">Date Awarded</div></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join("");
+
+  const win = window.open("", "_blank");
+  win.document.write('<!DOCTYPE html><html><head><title>Presidential Fitness Certificates - ' + r.name + '</title><style>' +
+    '@page { size: letter landscape; margin: 0.4in; }' +
+    'body { font-family: Georgia, "Times New Roman", serif; margin: 0; color: #0a2a52; }' +
+    '.cert-page { page-break-after: always; height: 7.6in; display: flex; align-items: center; justify-content: center; }' +
+    '.cert-page:last-child { page-break-after: auto; }' +
+    '.cert-border { width: 100%; height: 100%; border: 8px double #0a2a52; border-radius: 16px; padding: 32px 48px; box-sizing: border-box; text-align: center; display: flex; flex-direction: column; justify-content: space-between; background: radial-gradient(circle, #ffffff 65%, #f0f9ff 100%); }' +
+    '.cert-logo { width: 78px; height: 78px; object-fit: contain; margin: 0 auto; }' +
+    '.cert-school { font-family: Arial, sans-serif; font-weight: 800; letter-spacing: 2px; font-size: 13pt; color: #164e87; }' +
+    '.cert-badge { display: inline-block; margin: 4px auto; padding: 8px 22px; border: 2px solid; border-radius: 30px; font-family: Arial, sans-serif; font-weight: 900; font-size: 16pt; letter-spacing: 1px; background: #fff; }' +
+    '.cert-sub { font-style: italic; font-size: 14pt; color: #475569; }' +
+    '.cert-name { font-size: 34pt; font-weight: bold; color: #0a2a52; border-bottom: 2px solid #94a3b8; display: inline-block; padding: 0 36px 6px; margin: 4px auto; }' +
+    '.cert-desc { font-family: Arial, sans-serif; font-size: 12pt; max-width: 680px; margin: 0 auto; line-height: 1.45; color: #334155; }' +
+    '.cert-sigs { display: flex; justify-content: space-around; margin-top: 18px; font-family: Arial, sans-serif; }' +
+    '.sig-line { border-bottom: 1.5px solid #0a2a52; width: 220px; padding-bottom: 4px; font-weight: bold; font-size: 12pt; }' +
+    '.sig-label { font-size: 9.5pt; color: #64748b; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }' +
+  '</style></head><body>' + pagesHtml + '<script>window.onload = function(){ window.print(); };<\/script></body></html>');
+  win.document.close();
 }
   // --- NORTHLAKE TK-8 FITNESSGRAM & MILE/PACER AUTO-GRADING ENGINE ---
 const NORTHLAKE_AUTO_ASSIGNMENTS = [
@@ -1699,7 +1817,7 @@ function syncAllNorthlakeAutoRubrics() {
     });
   });
 }
-function updateFitness(sid, fld, val) { if (!state.fitness[sid]) state.fitness[sid] = { pushups:"", curlups:"", trunk:"", sitreach:"" }; state.fitness[sid][fld] = val; syncAllNorthlakeAutoRubrics(); saveState(); renderRubricGrading(); }
+function updateFitness(sid, fld, val) { if (!state.fitness[sid]) state.fitness[sid] = { pushups:"", curlups:"", trunk:"", sitreachL:"", sitreachR:"" }; state.fitness[sid][fld] = val; syncAllNorthlakeAutoRubrics(); saveState(); renderFitness(); renderRubricGrading(); }
 function exportFitnessCSV() { const p = state.activePeriod; let csv = "Student ID,Name,Pushups,Curlups,Trunk Lift,Sit & Reach,Mile PR,PACER PR\n"; state.rosters[p].students.forEach(function(s){ const f = state.fitness[s.id]||{}, pr = state.prs[s.id]||{}; csv += s.id+',"'+s.name+'",'+(f.pushups||"")+','+(f.curlups||"")+','+(f.trunk||"")+','+(f.sitreach||"")+','+(pr.mile||"")+','+(pr.pacer||"")+'\n'; }); downloadFile(csv, "Fitness_Per"+p+".csv", "text/csv"); }
 
 function openNewAssignmentModal() { document.getElementById("assignmentModal").classList.add("open"); }
