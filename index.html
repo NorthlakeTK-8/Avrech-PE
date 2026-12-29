@@ -1499,28 +1499,25 @@ function getPresidentialTier(p, s) {
 
   const push = Number(fit.pushups || 0);
   const curl = Number(fit.curlups || 0);
-  const srL = Number(fit.sitreachL || 0);
-  const srR = Number(fit.sitreachR || 0);
-  const minSR = (fit.sitreachL !== "" && fit.sitreachR !== "" && fit.sitreachL != null && fit.sitreachR != null) ? Math.min(srL, srR) : 0;
 
-  // Check if student has completed all 4 core components (Cardio + Push-Ups + Curl-Ups + Sit & Reach)
+  // Check if student has completed the 3 core Presidential Fitness components (Cardio + Push-Ups + Curl-Ups)
   const hasCardio = (bestMileSec !== null) || (bestPacer > 0);
-  if (!hasCardio || push <= 0 || curl <= 0 || minSR <= 0) return null;
+  if (!hasCardio || push <= 0 || curl <= 0) return null;
 
-  // Official Presidential (85th %ile) & National (50th %ile) Standards (Inches for Sit & Reach)
+  // Official Presidential (85th %ile) & National (50th %ile) Standards
   const std = isBoy
     ? (gr === 7
-        ? { pMile: 410, nMile: 486, pPacer: 55, nPacer: 41, pPush: 25, nPush: 16, pCurl: 48, nCurl: 39, pSR: 10.5, nSR: 8.5 }
-        : { pMile: 386, nMile: 464, pPacer: 64, nPacer: 48, pPush: 30, nPush: 20, pCurl: 51, nCurl: 42, pSR: 11.0, nSR: 9.0 })
+        ? { pMile: 410, nMile: 486, pPacer: 55, nPacer: 41, pPush: 25, nPush: 16, pCurl: 48, nCurl: 39 }
+        : { pMile: 386, nMile: 464, pPacer: 64, nPacer: 48, pPush: 30, nPush: 20, pCurl: 51, nCurl: 42 })
     : (gr === 7
-        ? { pMile: 493, nMile: 583, pPacer: 41, nPacer: 28, pPush: 16, nPush: 9,  pCurl: 41, nCurl: 32, pSR: 12.5, nSR: 10.5 }
-        : { pMile: 486, nMile: 575, pPacer: 44, nPacer: 30, pPush: 17, nPush: 9,  pCurl: 42, nCurl: 32, pSR: 12.5, nSR: 10.5 });
+        ? { pMile: 493, nMile: 583, pPacer: 41, nPacer: 28, pPush: 16, nPush: 9,  pCurl: 41, nCurl: 32 }
+        : { pMile: 486, nMile: 575, pPacer: 44, nPacer: 30, pPush: 17, nPush: 9,  pCurl: 42, nCurl: 32 });
 
   const presCardio = (bestMileSec !== null && bestMileSec <= std.pMile) || (bestPacer >= std.pPacer);
   const natCardio  = (bestMileSec !== null && bestMileSec <= std.nMile) || (bestPacer >= std.nPacer);
 
-  if (presCardio && push >= std.pPush && curl >= std.pCurl && minSR >= std.pSR) return "Presidential";
-  if (natCardio  && push >= std.nPush && curl >= std.nCurl && minSR >= std.nSR) return "National";
+  if (presCardio && push >= std.pPush && curl >= std.pCurl) return "Presidential";
+  if (natCardio  && push >= std.nPush && curl >= std.nCurl) return "National";
   return "Participant";
 }
 
